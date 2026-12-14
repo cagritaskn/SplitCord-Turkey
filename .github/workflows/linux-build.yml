@@ -1,0 +1,165 @@
+# Linux sürümünü (deb + AppImage) temiz bir Ubuntu makinesinde derler, ardından .deb'i
+# kurup DPI servisinin ayağa kalktığını ve uygulamanın sanal bir ekranda (Xvfb) çökmeden
+# açıldığını kontrol eder. Ekran görüntüsü, günlükler ve paketler "Artifacts" altında indirilebilir.
+#
+# Ubuntu 24.04 kullanılıyor: Linux Mint 22 bu sürümü temel alıyor.
+
+name: Linux Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'linux/**'
+      - 'scripts/build-vencord.js'
+      - '.github/workflows/linux-build.yml'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'scripts/build-vencord.js'
+      - '.github/workflows/linux-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Derle (deb + AppImage)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Derleme bağımlılıklarını kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config patchelf \
+            libnetfilter-queue-dev libnfnetlink-dev libmnl-dev libnftnl-dev zlib1g-dev \
+            libluajit-5.1-dev libgmp-dev \
+            autoconf automake libtool bison flex \
+            libx11-dev libxtst-dev libxt-dev libxkbfile-dev libxrandr-dev libxinerama-dev
+
+      - name: DPI araçlarını indir/derle (fetch-binaries)
+        working-directory: linux
+        run: npm run fetch-binaries
+
+      - name: Vencord'u derle
+        run: node scripts/build-vencord.js
+
+      - name: İstemci bağımlılıklarını kur
+        working-directory: linux/client
+        run: npm ci
+
+      - name: Servisi yayınla ve paketle (electron-builder)
+        working-directory: linux/client
+        run: npm run dist -- --publish never
+
+      - name: Paketleri listele
+        run: ls -la linux/client/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: splitcord-linux-packages
+          path: |
+            linux/client/dist/*.deb
+            linux/client/dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke-test:
+    name: Kur ve açılışı test et
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: splitcord-linux-packages
+          path: pkg
+
+      - name: .deb paketini kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./pkg/*.deb
+
+      - name: DPI servisinin çalıştığını kontrol et
+        run: |
+          for i in $(seq 1 30); do
+            if systemctl is-active --quiet splitcord-dpi; then break; fi
+            sleep 2
+          done
+          systemctl status splitcord-dpi --no-pager || true
+          systemctl is-active --quiet splitcord-dpi
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:58271/status; then echo; exit 0; fi
+            sleep 2
+          done
+          echo "Servis API'si (127.0.0.1:58271) yanıt vermedi" >&2
+          exit 1
+
+      - name: Uygulamayı sanal ekranda başlat
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb imagemagick
+          mkdir -p out
+          Xvfb :99 -screen 0 1366x768x24 &
+          sleep 2
+          export DISPLAY=:99
+
+          /opt/SplitCord-Turkey/splitcord-turkey > out/app-stdout.log 2>&1 &
+          APP_PID=$!
+
+          sleep 60
+          import -window root out/screenshot.png || true
+
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "Uygulama 60 saniye sonra hâlâ çalışıyor."
+            kill "$APP_PID" || true
+            sleep 3
+            pkill -f /opt/SplitCord-Turkey/splitcord-turkey || true
+          else
+            CODE=0; wait "$APP_PID" || CODE=$?
+            echo "Uygulama erken kapandı (çıkış kodu $CODE). Çıktı:" >&2
+            cat out/app-stdout.log >&2
+            exit 1
+          fi
+
+      # purge /var/lib/splitcord'u sildiği için günlükler kaldırmadan ÖNCE toplanıyor.
+      - name: Servis ve uygulama günlüklerini topla
+        if: always()
+        run: |
+          mkdir -p out
+          sudo journalctl -u splitcord-dpi --no-pager > out/splitcord-dpi-journal.log 2>&1 || true
+          sudo cp /var/lib/splitcord/diagnostic.log out/service-diagnostic.log 2>/dev/null || true
+          cp -r ~/.config/splitcord-client-linux out/app-config 2>/dev/null || true
+          sudo chown -R "$(id -u):$(id -g)" out || true
+
+      - name: Kaldırmayı test et (apt purge)
+        run: |
+          sudo apt-get purge -y splitcord-client-linux
+          if systemctl list-unit-files | grep -q '^splitcord-dpi'; then
+            echo "Kaldırma sonrası splitcord-dpi birimi hâlâ kayıtlı" >&2
+            exit 1
+          fi
+          test ! -d /opt/SplitCord-Turkey || { echo "/opt/SplitCord-Turkey hâlâ duruyor" >&2; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-test-results
+          path: out
+          retention-days: 14
