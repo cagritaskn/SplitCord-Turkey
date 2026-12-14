@@ -19,7 +19,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="$SCRIPT_DIR/../resources/bin/zapret2"
 WORK_DIR="$SCRIPT_DIR/../.build-cache/zapret2"
 
-ZAPRET2_VERSION="${ZAPRET2_VERSION:-1.0.5}"
+ZAPRET2_VERSION="${ZAPRET2_VERSION:-1.0.8}"
 ZAPRET2_URL="https://github.com/bol-van/zapret2/releases/download/v${ZAPRET2_VERSION}/zapret2-v${ZAPRET2_VERSION}.tar.gz"
 
 echo "[zapret2] kaynak indiriliyor: $ZAPRET2_URL"

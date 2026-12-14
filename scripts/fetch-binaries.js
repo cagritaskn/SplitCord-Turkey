@@ -41,7 +41,7 @@ const TARGETS = [
   },
   {
     tool: 'zapret',
-    url: 'https://github.com/Flowseal/zapret-discord-youtube/releases/download/1.10.2/zapret-discord-youtube-1.10.2.zip',
+    url: 'https://github.com/Flowseal/zapret-discord-youtube/releases/download/1.10.4/zapret-discord-youtube-1.10.4.zip',
     extract(zip, destDir) {
       // ZapretEngine.cs, zip'in bin/ (winws.exe + *.bin sahte paket dosyaları) ve
       // lists/ (hostlist/ipset dosyaları) alt klasör yapısının korunmasını bekliyor.
