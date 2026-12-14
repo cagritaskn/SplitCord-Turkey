@@ -112,6 +112,22 @@ jobs:
           echo "Servis API'si (127.0.0.1:58271) yanıt vermedi" >&2
           exit 1
 
+      # DPI araçları kendi kütüphaneleriyle birlikte paketleniyor (bundle-libs.sh). Test
+      # makinesinde libnetfilter-queue/libluajit gibi paketler kurulu olmadığı için burada
+      # eksik görünen bir kütüphane, Arch gibi dağıtımlarda da eksik demektir (issue #11).
+      - name: Gömülü kütüphaneleri kontrol et
+        run: |
+          missing=0
+          while IFS= read -r -d '' f; do
+            head -c 4 "$f" | grep -q 'ELF' || continue
+            out=$(ldd "$f" 2>&1 || true)
+            if echo "$out" | grep -q "not found"; then
+              echo "::error::$f: $(echo "$out" | grep 'not found' | tr -s ' \t' ' ' | paste -sd ';')"
+              missing=1
+            fi
+          done < <(sudo find /opt/splitcord/bin -type f -perm -u+x -print0)
+          exit $missing
+
       # Uygulama iki kez açılıyor: önce varsayılan ayarlarla (Vencord kapalı), sonra Vencord
       # açıkken. Her seferinde 60 sn çalışması, ekran görüntüsü alınması ve SIGTERM ile
       # ölümcül hata olmadan kapanması bekleniyor.
