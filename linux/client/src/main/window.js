@@ -11,6 +11,7 @@ const notificationBadge = require('./notificationBadge');
 const { readLocalSettings } = require('./localSettings');
 const { startBackgroundPriorityManagement } = require('./backgroundPriority');
 const { isAllowedPopoutOrigin } = require('./permissions');
+const { getInitialWindowState, trackWindowState, attachZoomControls } = require('./windowState');
 
 // KULLANICI TALEBİ: uygulama içinde açılan pencereler (popout'lar, Vencord popup'ları
 // vb.) VARSAYILAN Electron çerçevesini kullanıyor -- bu THEME'e (aydınlık/karanlık) hiç
@@ -53,9 +54,11 @@ let mainWindow = null;
 let attachedWebviewContents = null;
 
 function createMainWindow() {
+  const initialState = getInitialWindowState();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: initialState.width,
+    height: initialState.height,
+    ...(initialState.x !== undefined ? { x: initialState.x, y: initialState.y } : {}),
     minWidth: 940,
     minHeight: 600,
     frame: false,
@@ -75,6 +78,13 @@ function createMainWindow() {
     },
   });
 
+  // Boyut/konum değiştikçe kaydet; büyütülmüş kapatıldıysa ilk gösterildiğinde yeniden
+  // büyüt (maximize() gizli pencereyi de gösterdiği için --hidden açılışta show'u bekliyoruz).
+  trackWindowState(mainWindow);
+  if (initialState.isMaximized) {
+    mainWindow.once('show', () => mainWindow.maximize());
+  }
+
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
   // <webview> kendi ayrı WebContents'i olduğu için üstteki backgroundThrottling:false
@@ -82,6 +92,8 @@ function createMainWindow() {
   // WebContents'inde de açıkça kapatmamız gerekiyor.
   mainWindow.webContents.on('did-attach-webview', (_event, webContents) => {
     webContents.setBackgroundThrottling(false);
+    // Ctrl+Artı / Ctrl+Eksi / Ctrl+0 ile Discord içeriğini yakınlaştırma (bkz. windowState.js).
+    attachZoomControls(webContents, mainWindow.webContents);
     // GERÇEK BUG (kullanıcı raporu, canlı testte doğrulandı): titlebar.js'teki F12
     // dinleyicisi ana pencerenin (host) window nesnesine bağlı -- odak Discord içeriğine
     // (webview) geçtiğinde (ki normal kullanımda neredeyse HER ZAMAN öyle) tuş olayı hiç
