@@ -47,14 +47,14 @@ SplitCord-Turkey tamamen açık kaynak kodludur; tüm kaynak kod [GitHub deposun
 
 ### Seçenek 1 — ByeDPI ile devam edin (yalnızca metin/mesajlaşma için yeterli)
 
-SplitCord-Turkey, Kaspersky veya ESET tespit ettiğinde otomatik olarak **ByeDPI**'yi kullanır. ByeDPI, WinDivert kullanmayan, yalnızca bu uygulamanın kendi trafiğini kapsayan bir yerel proxy olduğu için antivirüs yazılımlarıyla çakışmaz ve admin yetkisi de gerektirmez. Discord'u yalnızca mesajlaşmak için kullanan kullanıcılar için ek bir işlem yapmadan bu yeterlidir. ByeDPI Discord'a erişemezse otomatik mod son olarak **TUN** motorunu (yalnızca Windows) dener; TUN da WinDivert kullanmaz, sing-box ile açılan sanal bir ağ bağdaştırıcısı üzerinden yalnızca Discord'un metin/HTTPS trafiğini kapsar.
+SplitCord-Turkey, Kaspersky veya ESET tespit ettiğinde otomatik olarak **ByeDPI**'yi kullanır. ByeDPI, WinDivert kullanmayan, yalnızca bu uygulamanın kendi trafiğini kapsayan bir yerel proxy olduğu için antivirüs yazılımlarıyla çakışmaz ve admin yetkisi de gerektirmez. Discord'u yalnızca mesajlaşmak için kullanan kullanıcılar için ek bir işlem yapmadan bu yeterlidir. ByeDPI Discord'a erişemezse otomatik mod son olarak **TUN** motorunu (yalnızca Windows) dener. TUN da WinDivert kullanmaz, sing-box ile açılan sanal bir ağ bağdaştırıcısı üzerinden yalnızca Discord'un metin/HTTPS trafiğini kapsar; ancak Kaspersky, TUN'un kullandığı sing-box'ı ayrıca işaretleyebilir (bkz. [TUN Motoru (sing-box) ve Kaspersky'nin NetTool Tespiti](#tun-motoru-sing-box-ve-kasperskynin-nettool-tespiti)).
 
 > [!NOTE]
 > Bu seçenek **sesli kanalları çalıştırmaz** (yukarıdaki "Ses Bağlantıları Neden Çalışmayacak" bölümüne bakın). Sesli kanalları kullanmak istiyorsanız Seçenek 2 veya Seçenek 3'ü uygulamanız gerekir.
 
 ### Seçenek 2 — Antivirüs yazılımınıza istisna tanımlayın
 
-Kaspersky/ESET'in kendi ayarlarından, SplitCord-Turkey'in kurulu olduğu **klasörün tamamına** istisna tanımlayarak Zapret2, Zapret ve GoodbyeDPI'yi de kullanabilirsiniz. Varsayılan kurulum yolu:
+Kaspersky/ESET'in kendi ayarlarından, SplitCord-Turkey'in kurulu olduğu **klasörün tamamına** istisna tanımlayarak Zapret2, Zapret, GoodbyeDPI ve TUN'u da kullanabilirsiniz. Varsayılan kurulum yolu:
 
 - `C:\Program Files\SplitCord-Turkey\`
 
@@ -71,6 +71,18 @@ Kurulum sırasında farklı bir klasör seçtiyseniz, istisnayı o klasör için
 ### Seçenek 3 — Antivirüs yazılımını kaldırın
 
 Kaspersky/ESET'i sisteminizden tamamen kaldırırsanız, Zapret2, Zapret ve GoodbyeDPI motorları hiçbir kısıtlama olmadan çalışır. Yazılımları kaldırdıktan sonra kurulumu tekrar gerçekleştirmeniz gerekebilir.
+
+---
+
+## TUN Motoru (sing-box) ve Kaspersky'nin NetTool Tespiti
+
+Yalnızca Windows'ta bulunan **TUN** motoru, WinDivert yerine açık kaynaklı [sing-box](https://github.com/SagerNet/sing-box) aracını kullanır. Kaspersky, `sing-box.exe` dosyasını **Not-a-virus:UDS:NetTool.Win64.CloudTunnel.a** olarak işaretleyebilir:
+
+- **Not-a-virus** ön eki, Kaspersky'nin bu dosyayı zararlı yazılım olarak DEĞİL, kötüye kullanılabilecek meşru bir araç olarak sınıflandırdığını gösterir; WinDivert için yukarıda anlatılan "risk aracı" sınıflandırmasıyla aynı türdendir.
+- **NetTool** / **CloudTunnel**, aracın ağ tüneli kurabildiğini belirtir. TUN motoru sing-box'ı tam da bunun için kullanır: sanal bir ağ bağdaştırıcısı açıp yalnızca Discord'un adres aralığını bu bağdaştırıcıdan geçirir. **UDS** ise tespitin Kaspersky'nin bulut veritabanından geldiğini gösterir.
+- SplitCord-Turkey'deki `sing-box.exe`, sing-box'ın resmi kaynak kodundan değiştirilmeden derlenir (bkz. `scripts/build-singbox.js`). Sürüm, derleme ayarları ve dosyanın SHA256 değeri aynı klasördeki `VERSION.txt` dosyasında yazar; kaynaktan kendiniz derleyip karşılaştırabilirsiniz.
+
+Kaspersky dosyayı engeller veya karantinaya alırsa yalnızca TUN motoru başlatılamaz; diğer motorlar bundan etkilenmez. TUN'u kullanmak istiyorsanız [Seçenek 2](#seçenek-2--antivirüs-yazılımınıza-istisna-tanımlayın)'deki gibi SplitCord-Turkey'in kurulu olduğu klasörün tamamına (ya da yalnızca `C:\Program Files\SplitCord-Turkey\resources\service-installer\bin\singbox\` klasörüne) istisna tanımlayıp kurulumu tekrar çalıştırın; istisna, daha önce karantinaya alınan dosyayı geri getirmez.
 
 ---
 
