@@ -531,64 +531,44 @@ const MAIN_WORLD_SCRIPT = `
       }
     };
 
-    const findInCache = (wpRequire, test, depth = 4) => {
-      const seen = new WeakSet();
-      let found;
-
-      const walk = (value, remainingDepth) => {
-        if (found || !value || (typeof value !== 'object' && typeof value !== 'function')) return;
-        if (value === window || value === document || value === globalThis) return;
-        if (seen.has(value)) return;
-        seen.add(value);
-
-        try {
-          if (test(value)) {
-            found = value;
-            return;
-          }
-        } catch {}
-
-        if (!remainingDepth) return;
-        eachCandidate(value, candidate => walk(candidate, remainingDepth - 1));
-      };
-
-      for (const id in wpRequire.c) {
-        const mod = wpRequire.c[id]?.exports;
-        if (!mod) continue;
-
-        walk(mod, depth);
-        if (found) return found;
-      }
+    // GERÇEK BUG (canlı testte bulundu, ytm-rs ile): burada Dispatcher eskiden
+    // "dispatch + subscribe olan ilk nesne" diye aranıyordu -- setupGameActivityBridge'deki
+    // İKİNCİ GERÇEK BUG notunda anlatılan hatanın aynısı: ilk uyan nesne ANA dispatcher
+    // değil, LOCAL_ACTIVITY_UPDATE hata vermeden yutuluyor ve müzik/uygulama Rich
+    // Presence'ı Discord'da HİÇ görünmüyordu (oyun algılama çalışırken). Artık
+    // window.__splitcordFindDispatcher (store oylaması) kullanılıyor. Ayrıca:
+    // - Dispatcher henüz yoksa (giriş/yükleme sürüyor) mesaj bekletilip yeniden deneniyor;
+    // - lookupAsset/lookupApp bulunamazsa artık tüm köprü çökmüyor (görsel atlanıyor,
+    //   uygulama adı Discord'un herkese açık /oauth2/applications/:id/rpc ucundan alınıyor).
+    let pendingMsg = null;
+    let retryTimer = null;
+    let retries = 0;
+    const arLog = (tag, data) => {
+      try { if (window.__splitcordArrpcLog) window.__splitcordArrpcLog('arrpc-' + tag, data); } catch {}
     };
 
-    const handleMessage = async msg => {
-      if (!Dispatcher) {
-        const wpRequire = getWebpackRequire();
-
-        Dispatcher = findInCache(wpRequire, candidate =>
-          candidate &&
-          typeof candidate.dispatch === 'function' &&
-          typeof candidate.subscribe === 'function'
-        );
-
+    const resolveHelpers = () => {
+      if (lookupAsset && lookupApp) return;
+      let wpRequire;
+      try { wpRequire = getWebpackRequire(); } catch { return; }
+      if (!wpRequire) return;
+      if (!lookupAsset) {
         const assetMod = findModule(wpRequire, 'getAssetImage: size must === [');
         eachCandidate(assetMod, candidate => {
           if (!lookupAsset && typeof candidate === 'function') {
             const str = candidate.toString();
-            if (str.includes('APPLICATION_ASSETS_FETCH_SUCCESS') &&
-              str.includes('startsWith("http:")')) {
+            if (str.includes('APPLICATION_ASSETS_FETCH_SUCCESS') && str.includes('startsWith("http:")')) {
               lookupAsset = async (appId, name) => (await candidate(appId, [name]))[0];
             }
           }
         });
-
+      }
+      if (!lookupApp) {
         const appMod = findModule(wpRequire, 'Invalid Origin', 'coverImage', '.application');
         eachCandidate(appMod, candidate => {
           if (!lookupApp && typeof candidate === 'function') {
             const str = candidate.toString();
-            if (str.includes('Invalid Origin') &&
-              str.includes('coverImage') &&
-              str.includes('.application')) {
+            if (str.includes('Invalid Origin') && str.includes('coverImage') && str.includes('.application')) {
               lookupApp = async appId => {
                 const socket = {};
                 await candidate(socket, appId);
@@ -597,29 +577,77 @@ const MAIN_WORLD_SCRIPT = `
             }
           }
         });
+      }
+    };
 
-        if (!Dispatcher || !lookupAsset || !lookupApp) {
-          const missing = [
-            !Dispatcher && 'Dispatcher',
-            !lookupAsset && 'lookupAsset',
-            !lookupApp && 'lookupApp',
-          ].filter(Boolean).join(', ');
-          throw new Error('Rich Presence köprüsü için Discord dahili modülleri bulunamadı (' + missing + ')');
+    const fetchAppName = async appId => {
+      try {
+        const res = await fetch('/api/v9/oauth2/applications/' + appId + '/rpc');
+        if (res.ok) {
+          const data = await res.json();
+          return data && data.name;
+        }
+      } catch {}
+      return null;
+    };
+
+    const handleMessage = async msg => {
+      const found = window.__splitcordFindDispatcher ? window.__splitcordFindDispatcher() : null;
+      if (!found) {
+        pendingMsg = msg;
+        if (!retryTimer && retries < 60) {
+          retries++;
+          if (retries === 1 || retries % 10 === 0) arLog('dispatcher-missing', { retries: retries });
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            const next = pendingMsg;
+            pendingMsg = null;
+            if (next) handleMessage(next).catch(err => arLog('error', { message: String(err && err.message) }));
+          }, 3000);
+        }
+        return;
+      }
+      retries = 0;
+      Dispatcher = found;
+      resolveHelpers();
+
+      const act = msg.activity;
+      if (act && act.assets) {
+        for (const key of ['large_image', 'small_image']) {
+          if (act.assets[key] && lookupAsset) {
+            try {
+              act.assets[key] = await lookupAsset(act.application_id, act.assets[key]);
+            } catch (err) {
+              arLog('asset-error', { message: String(err && err.message) });
+            }
+          }
         }
       }
 
-      if (msg.activity?.assets?.large_image) msg.activity.assets.large_image = await lookupAsset(msg.activity.application_id, msg.activity.assets.large_image);
-      if (msg.activity?.assets?.small_image) msg.activity.assets.small_image = await lookupAsset(msg.activity.application_id, msg.activity.assets.small_image);
-
-      if (msg.activity) {
-        const appId = msg.activity.application_id;
-        if (!apps[appId]) apps[appId] = await lookupApp(appId);
-
-        const app = apps[appId];
-        if (!msg.activity.name) msg.activity.name = app.name;
+      if (act && !act.name) {
+        const appId = act.application_id;
+        if (!apps[appId]) {
+          let app = null;
+          if (lookupApp) {
+            try { app = await lookupApp(appId); } catch {}
+          }
+          if (!app || !app.name) {
+            const name = await fetchAppName(appId);
+            if (name) app = { name: name };
+          }
+          if (app && app.name) apps[appId] = app;
+        }
+        act.name = (apps[appId] && apps[appId].name) || 'Music';
       }
 
       Dispatcher.dispatch({ type: 'LOCAL_ACTIVITY_UPDATE', ...msg });
+      arLog('dispatched', {
+        socketId: msg.socketId,
+        name: act ? act.name : null,
+        details: act ? act.details : null,
+        cleared: !act,
+        helpers: { asset: !!lookupAsset, app: !!lookupApp },
+      });
     };
 
     // arRPC sunucusu (main süreçte) sayfa yüklenmesinden biraz sonra hazır olabilir, bu
@@ -870,6 +898,21 @@ const MAIN_WORLD_SCRIPT = `
         }
       }, 2000);
     }
+
+    // arRPC köprüsü (setupRichPresenceBridge) de AYNI ana dispatcher'ı kullansın diye
+    // store-oylamalı bulucuyu dışarı açıyoruz -- oradaki eski "dispatch + subscribe olan
+    // ilk nesne" araması yukarıda anlatılan hatanın birebir aynısını yapıyordu.
+    window.__splitcordFindDispatcher = function () {
+      if (!dispatcher) {
+        var found = findDispatcher();
+        if (found.dispatcher) {
+          dispatcher = found.dispatcher;
+          log('dispatcher-found', { via: found.via, attempts: attempts, from: 'arrpc' });
+        }
+      }
+      return dispatcher;
+    };
+    window.__splitcordArrpcLog = log;
 
     window.__splitcordRpc = {
       set: function (msg) {
