@@ -268,6 +268,10 @@ public sealed class DpiEngineManager : IHostedService
         if (!_engines.Any(e => e.Id == engineId))
             throw new ArgumentException($"Bilinmeyen motor: {engineId}");
 
+        // GÜVENLİK: Motorlar root olarak çalışır -- kod çalıştıran veya dosya yazan
+        // seçenekleri ve mutlak yolları reddet (bkz. EngineArgsValidator).
+        EngineArgsValidator.Validate(engineId, args);
+
         // CANLI TESTTE BULUNAN GERÇEK BUG (2026-09-07): bu metot RejectCurrentArgsAsync/
         // ReportEngineFailureAsync/RejectCurrentByeDpiArgsAsync'in KULLANDIĞI doğru kalıbı
         // (ayarı kilit altında değiştirip kilidi bırak, yeniden başlatmayı AYRI bir

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SplitCord.ServiceLinux.Dns;
+using SplitCord.ServiceLinux.Engines;
 
 namespace SplitCord.ServiceLinux.Config;
 
@@ -119,7 +120,11 @@ public sealed class SettingsStore
             {
                 var json = File.ReadAllText(FilePath);
                 var loaded = JsonSerializer.Deserialize<ServiceSettings>(json);
-                if (loaded is not null) return loaded;
+                if (loaded is not null)
+                {
+                    SanitizeLoaded(loaded);
+                    return loaded;
+                }
             }
         }
         catch
@@ -127,6 +132,32 @@ public sealed class SettingsStore
             // Bozuk/okunamayan ayar dosyası -> varsayılanlara dön.
         }
         return new ServiceSettings();
+    }
+
+    /// <summary>GÜVENLİK: Ayar dosyası diskten okunduğu için (ör. eski bir sürümde API üzerinden
+    /// doğrulanmadan kaydedilmişse), içindeki motor argümanları ve DNS adresleri API girdileriyle
+    /// AYNI kurallara göre yeniden doğrulanır -- bu değerler root olarak çalışan motorlara ve
+    /// blockcheck2'ye olduğu gibi aktarılır. Geçersiz bir motor argümanı o motorun varsayılanına
+    /// sıfırlanır ve "doğrulanmış" işareti kaldırılır (motor bir sonraki başlatmada yeniden
+    /// tarama yapar); geçersiz DNS adresleri ise listeden çıkarılır.</summary>
+    private static void SanitizeLoaded(ServiceSettings loaded)
+    {
+        var defaults = new ServiceSettings();
+        foreach (var (engineId, args) in loaded.EngineArgs.ToList())
+        {
+            if (EngineArgsValidator.GetError(engineId, args ?? "") is null) continue;
+            loaded.EngineArgs[engineId] = defaults.EngineArgs.TryGetValue(engineId, out var def) ? def : "";
+            switch (engineId)
+            {
+                case "byedpi": loaded.ByeDpiVerified = false; break;
+                case "zapret": loaded.ZapretVerified = false; break;
+                case "zapret2": loaded.Zapret2Verified = false; loaded.Zapret2VoiceVerified = false; break;
+            }
+        }
+
+        loaded.DnsProviders = loaded.DnsProviders
+            .Where(p => p.Protocol == DnsProtocol.NextDns || DnsAddressValidator.GetError(p.Protocol, p.Address) is null)
+            .ToList();
     }
 
     public void Save()
