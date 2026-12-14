@@ -76,6 +76,13 @@ done < <(ldd "$BIN_PATH" 2>/dev/null | grep '=>' || true)
 
 if [ "$COPIED_ANY" -eq 1 ]; then
   patchelf --set-rpath '$ORIGIN/lib' "$BIN_PATH"
+  # RUNPATH yalnızca binary'nin DOĞRUDAN bağımlılıklarına uygulanır; gömülü bir kütüphanenin
+  # kendi bağımlılıkları (ör. libnetfilter_queue -> libnfnetlink/libmnl) onun KENDİ RUNPATH'ine
+  # bakılarak aranır. Bu yüzden her gömülü kütüphaneye de "yanındaki klasöre bak" deniyor; aksi
+  # halde bu ikincil kütüphaneler sistemde yoksa (ör. Arch, issue #11) yüklenemiyordu.
+  for lib in "$LIB_DIR"/*; do
+    patchelf --set-rpath '$ORIGIN' "$lib"
+  done
   echo "[bundle-libs] tamam -> $LIB_DIR (+ RPATH ayarlandı)"
 else
   echo "[bundle-libs] gömülecek ek kütüphane yok (yalnızca glibc çekirdeğine bağlı) -- $BIN_PATH değişmedi"
