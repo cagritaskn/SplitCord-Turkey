@@ -106,11 +106,61 @@ jobs:
           systemctl is-active --quiet splitcord-dpi
 
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:58271/status; then echo; exit 0; fi
+            if curl -fsS -H 'X-SplitCord-Client: 1' http://127.0.0.1:58271/status; then echo; exit 0; fi
             sleep 2
           done
           echo "Servis API'si (127.0.0.1:58271) yanıt vermedi" >&2
           exit 1
+
+      # Yerel API root olarak çalışan servise açılıyor: tarayıcıdan gelen (Origin / yabancı Host)
+      # veya istemci başlığı taşımayan istekler, kod çalıştıran motor argümanları ve hatalı DNS
+      # adresleri reddedilmeli; diskteki ayar dosyasına yazılmış zararlı argümanlar açılışta
+      # sıfırlanmalı.
+      - name: Yerel API güvenliğini test et
+        run: |
+          API=http://127.0.0.1:58271
+          H='X-SplitCord-Client: 1'
+          fail=0
+          expect() { # beklenen_kod açıklama curl-argümanları...
+            local want=$1 desc=$2; shift 2
+            local got
+            got=$(curl -s -o /tmp/body -w '%{http_code}' "$@")
+            if [ "$got" = "$want" ]; then echo "OK   $desc ($got)"
+            else echo "::error::$desc: beklenen $want, gelen $got -- $(head -c 300 /tmp/body)"; fail=1; fi
+          }
+          expect 200 "İstemci başlığıyla /status"           -H "$H" $API/status
+          expect 403 "Başlıksız /status"                    $API/status
+          expect 403 "Origin başlıklı istek"                -H "$H" -H 'Origin: https://evil.example' $API/status
+          expect 403 "Yabancı Host (DNS rebinding)"         -H "$H" -H 'Host: evil.example:58271' $API/status
+          expect 403 "Tarayıcı form gönderimi"              -X POST -H 'Content-Type: text/plain' -d x $API/stop-all
+          json='Content-Type: application/json'
+          expect 400 "Zapret2 --lua-init"                   -H "$H" -H "$json" -d '{"Args":"--lua-init=@/tmp/x.lua","Restart":false}' $API/engines/zapret2/args
+          expect 400 "Zapret --wf-save benzeri dosya yazma" -H "$H" -H "$json" -d '{"Args":"--debug=@/etc/cron.d/x","Restart":false}' $API/engines/zapret/args
+          expect 400 "Zapret mutlak yol"                    -H "$H" -H "$json" -d '{"Args":"--hostlist=/etc/shadow","Restart":false}' $API/engines/zapret/args
+          expect 400 "ByeDPI -w (dosyaya yazma)"            -H "$H" -H "$json" -d '{"Args":"-w /root/x","Restart":false}' $API/engines/byedpi/args
+          expect 400 "DoH adresinde boşluk"                 -H "$H" -H "$json" -d '{"Providers":[{"Protocol":"Doh","Address":"https://a.b/q -o /root/x"}]}' $API/dns-providers
+          expect 200 "Geçerli DoH adresi"                   -H "$H" -H "$json" -d '{"Providers":[{"Protocol":"Doh","Address":"https://dns.google/dns-query"}]}' $API/dns-providers
+          ok_args=$(curl -s -H "$H" $API/status | python3 -c 'import json,sys; print(next(e["args"] for e in json.load(sys.stdin)["engines"] if e["id"]=="zapret"))')
+          expect 200 "Mevcut Zapret argümanını yeniden kaydetme" -H "$H" -H "$json" \
+            -d "$(python3 -c 'import json,sys; print(json.dumps({"Args":sys.argv[1],"Restart":False}))' "$ok_args")" $API/engines/zapret/args
+
+          # Diskteki ayar dosyasına zararlı argüman yaz, servisi yeniden başlat: sıfırlanmalı.
+          F=/var/lib/splitcord/service-settings.json
+          sudo systemctl stop splitcord-dpi
+          sudo python3 - "$F" <<'EOF'
+          import json, sys
+          p = sys.argv[1]
+          d = json.load(open(p))
+          d.setdefault("EngineArgs", {})["zapret2"] = "--lua-init=@/tmp/x.lua"
+          d["Zapret2Verified"] = True
+          json.dump(d, open(p, "w"))
+          EOF
+          sudo systemctl start splitcord-dpi
+          for i in $(seq 1 30); do curl -fsS -H "$H" $API/status >/dev/null 2>&1 && break; sleep 2; done
+          z2=$(curl -s -H "$H" $API/status | python3 -c 'import json,sys; e=next(e for e in json.load(sys.stdin)["engines"] if e["id"]=="zapret2"); print(e["args"])')
+          if echo "$z2" | grep -q "lua-init=@/tmp"; then echo "::error::Diskteki zararlı Zapret2 argümanı sıfırlanmadı: $z2"; fail=1
+          else echo "OK   Diskteki zararlı argüman açılışta varsayılana döndü"; fi
+          exit $fail
 
       # DPI araçları kendi kütüphaneleriyle birlikte paketleniyor (bundle-libs.sh). Test
       # makinesinde libnetfilter-queue/libluajit gibi paketler kurulu olmadığı için burada
