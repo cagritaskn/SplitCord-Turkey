@@ -49,7 +49,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config patchelf \
             libnetfilter-queue-dev libnfnetlink-dev libmnl-dev libnftnl-dev zlib1g-dev \
-            libluajit-5.1-dev libgmp-dev \
+            libluajit-5.1-dev libgmp-dev libcap-dev libsystemd-dev \
             autoconf automake libtool bison flex \
             libx11-dev libxtst-dev libxt-dev libxkbfile-dev libxrandr-dev libxinerama-dev
 
