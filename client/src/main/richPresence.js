@@ -18,6 +18,47 @@ const { logEvent } = require('./log');
 // importları Node tarafından serbestçe çözülüyor.
 let started = false;
 
+// arRPC, 127.0.0.1:6463'te Discord masaüstü uygulamasını taklit ettiği için discord.com
+// sayfaları (tarayıcıdakiler ve uygulama içindeki popup'lar) davet/şablon bağlantılarını ve
+// OAuth2 gibi akışları "masaüstü uygulamasına devretmek" için ona INVITE_BROWSER /
+// GUILD_TEMPLATE_BROWSER / DEEP_LINK gönderiyor. arRPC bunları 'invite' / 'guild-template' /
+// 'link' olayı olarak yayıp yanıtı bizden bekliyor; eskiden bu olayları hiç dinlemediğimiz
+// için yanıt gitmiyor ve sayfa "Redirecting to Discord application..." ekranında sonsuza dek
+// kalıyordu (GitHub issue #13: bot ekleme bağlantısı açılmıyor).
+const BROWSER_HANDOFF_URLS = {
+  invite: 'https://discord.com/invite/',
+  'guild-template': 'https://discord.com/template/',
+};
+
+function openInApp(url) {
+  const { getMainWindow } = require('./window');
+  const win = getMainWindow();
+  if (!win || win.isDestroyed()) return false;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.webContents.send('app:navigate-to-discord-url', url);
+  return true;
+}
+
+function registerBrowserHandoffHandlers(server) {
+  for (const [event, baseUrl] of Object.entries(BROWSER_HANDOFF_URLS)) {
+    server.on(event, (code, callback) => {
+      let accepted = typeof code === 'string' && /^[A-Za-z0-9-]{2,64}$/.test(code);
+      if (accepted) accepted = openInApp(baseUrl + code);
+      logEvent('rpc-browser-handoff', { event, accepted });
+      callback(accepted);
+    });
+  }
+  // DEEP_LINK (ör. OAuth2/bot yetkilendirmesi) Discord'un masaüstü istemcisine özgü bir
+  // yönlendirme; desteklemediğimizi bildiriyoruz ki sayfa beklemeyi bırakıp web akışıyla
+  // (yetkilendirme sayfasını kendisi göstererek) devam etsin.
+  server.on('link', (args, callback) => {
+    logEvent('rpc-deep-link-declined', { type: args?.type ?? null });
+    callback(false);
+  });
+}
+
 async function startRichPresence() {
   if (started) return;
   started = true;
@@ -34,6 +75,7 @@ async function startRichPresence() {
 
     const server = await new RPCServer();
     server.on('activity', (data) => Bridge.send(data));
+    registerBrowserHandoffHandlers(server);
 
     logEvent('rich-presence-started', {});
   } catch (err) {
