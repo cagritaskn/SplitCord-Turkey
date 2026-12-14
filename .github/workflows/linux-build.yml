@@ -112,6 +112,9 @@ jobs:
           echo "Servis API'si (127.0.0.1:58271) yanıt vermedi" >&2
           exit 1
 
+      # Uygulama iki kez açılıyor: önce varsayılan ayarlarla (Vencord kapalı), sonra Vencord
+      # açıkken. Her seferinde 60 sn çalışması, ekran görüntüsü alınması ve SIGTERM ile
+      # ölümcül hata olmadan kapanması bekleniyor.
       - name: Uygulamayı sanal ekranda başlat
         run: |
           sudo apt-get install -y --no-install-recommends xvfb imagemagick
@@ -119,37 +122,64 @@ jobs:
           Xvfb :99 -screen 0 1366x768x24 &
           sleep 2
           export DISPLAY=:99
+          APP_LOG=~/.config/splitcord-client-linux/splitcord.log
+          SETTINGS=~/.config/splitcord-client-linux/local-settings.json
 
-          /opt/SplitCord-Turkey/splitcord-turkey > out/app-stdout.log 2>&1 &
-          APP_PID=$!
+          run_app() {
+            local name="$1"
+            /opt/SplitCord-Turkey/splitcord-turkey > "out/app-stdout-$name.log" 2>&1 &
+            local pid=$!
+            sleep 60
+            import -window root "out/screenshot-$name.png" || true
 
-          sleep 60
-          import -window root out/screenshot.png || true
-
-          if kill -0 "$APP_PID" 2>/dev/null; then
-            echo "Uygulama 60 saniye sonra hâlâ çalışıyor. SIGTERM ile kapatılıyor..."
-            kill -TERM "$APP_PID" || true
+            if ! kill -0 "$pid" 2>/dev/null; then
+              local code=0; wait "$pid" || code=$?
+              echo "[$name] Uygulama erken kapandı (çıkış kodu $code). Çıktı:" >&2
+              cat "out/app-stdout-$name.log" >&2
+              return 1
+            fi
+            echo "[$name] Uygulama 60 saniye sonra hâlâ çalışıyor. SIGTERM ile kapatılıyor..."
+            kill -TERM "$pid" || true
             for i in $(seq 1 20); do
-              kill -0 "$APP_PID" 2>/dev/null || break
+              kill -0 "$pid" 2>/dev/null || break
               sleep 1
             done
-            if kill -0 "$APP_PID" 2>/dev/null; then
-              echo "Uygulama SIGTERM'den 20 saniye sonra hâlâ kapanmadı" >&2
+            if kill -0 "$pid" 2>/dev/null; then
+              echo "[$name] Uygulama SIGTERM'den 20 saniye sonra hâlâ kapanmadı" >&2
               pkill -KILL -f /opt/SplitCord-Turkey/splitcord-turkey || true
-              exit 1
+              return 1
             fi
-            if grep -q "fatal-main-process-error" ~/.config/splitcord-client-linux/splitcord.log 2>/dev/null; then
-              echo "Uygulama günlüğünde ölümcül hata var:" >&2
-              grep "fatal-main-process-error" ~/.config/splitcord-client-linux/splitcord.log >&2
-              exit 1
+            if grep -q "fatal-main-process-error" "$APP_LOG" 2>/dev/null; then
+              echo "[$name] Uygulama günlüğünde ölümcül hata var:" >&2
+              grep "fatal-main-process-error" "$APP_LOG" >&2
+              return 1
             fi
-            echo "Uygulama düzgün kapandı."
-          else
-            CODE=0; wait "$APP_PID" || CODE=$?
-            echo "Uygulama erken kapandı (çıkış kodu $CODE). Çıktı:" >&2
-            cat out/app-stdout.log >&2
+            echo "[$name] Uygulama düzgün kapandı."
+          }
+
+          run_app default
+          if grep -q '"vencordInjected"' "$APP_LOG"; then
+            echo "Vencord kapalıyken enjekte edildi" >&2
             exit 1
           fi
+
+          python3 - "$SETTINGS" <<'PY'
+          import json, sys
+          path = sys.argv[1]
+          try:
+              data = json.load(open(path))
+          except FileNotFoundError:
+              data = {}
+          data["vencordEnabled"] = True
+          json.dump(data, open(path, "w"), indent=2)
+          PY
+          run_app vencord
+          if ! grep -q '"vencordInjected":true' "$APP_LOG"; then
+            echo "Vencord açıkken enjekte edilmedi. Teşhis kayıtları:" >&2
+            grep -i "vencord" "$APP_LOG" >&2 || true
+            exit 1
+          fi
+          echo "Vencord enjekte edildi."
 
       # purge /var/lib/splitcord'u sildiği için günlükler kaldırmadan ÖNCE toplanıyor.
       - name: Servis ve uygulama günlüklerini topla
