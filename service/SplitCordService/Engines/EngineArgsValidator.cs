@@ -122,6 +122,16 @@ public static class EngineArgsValidator
     /// <summary>Argüman dizisi güvenliyse null; değilse kullanıcıya gösterilecek hata mesajı.</summary>
     public static string? GetError(string engineId, string args)
     {
+        // TUN motorunun sing-box yapılandırmasını servis kendisi üretir; kullanıcıdan gelen
+        // "argüman" yalnızca bilinen bir TLS parçalama stratejisinin adı olabilir.
+        if (engineId == "tun")
+        {
+            var name = args.Trim();
+            return name.Length == 0 || TunEngine.Strategies.Contains(name)
+                ? null
+                : $"TUN için geçerli değerler: {string.Join(", ", TunEngine.Strategies)}";
+        }
+
         foreach (var token in args.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var error = GetTokenError(engineId, token);

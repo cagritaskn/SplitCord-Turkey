@@ -5,6 +5,7 @@ const ENGINE_DESCRIPTIONS = {
   byedpi: 'Yalnızca bu uygulamanın trafiğini kapsayan yerel proxy. Admin gerektirmez. Ses bağlantısına destek olması için arka planda ayrıca Zapret de (yalnızca UDP) devreye alınır.',
   goodbyedpi: 'Sistem geneli paket müdahalesi (WinDivert). Tüm uygulamaları etkiler.',
   zapret: "Sistem geneli, Discord/YouTube için hazır strateji (WinDivert). Tüm uygulamaları etkiler.",
+  tun: 'sing-box ile sanal ağ bağdaştırıcısı. Yalnızca Discord bağlantılarını kapsar, Discord adlarını şifreli DNS ile çözer ve bağlantının ilk paketini parçalar. WinDivert kullanmaz. Manuel argüman: record, segment veya both.',
 };
 
 let currentStatus = null;

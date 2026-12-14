@@ -51,7 +51,8 @@ public sealed class DpiEngineManager : IHostedService
     // yakalama bloğu — bir motorun tüm adayları/blockcheck2 taraması başarısız olursa
     // zincirdeki bir SONRAKİ motora otomatik geçilir). Kullanıcı talebiyle Zapret,
     // Zapret2'nin önüne alındı.
-    private static readonly string[] EscalationChain = { "zapret", "zapret2", "byedpi", "goodbyedpi" };
+    // TUN (sing-box) en sonda: WinDivert kullanmadığı için antivirüs çakışmasında da denenir.
+    private static readonly string[] EscalationChain = { "zapret", "zapret2", "byedpi", "goodbyedpi", "tun" };
 
     // Zapret2/Zapret/GoodbyeDPI aynı WinDivert sürücüsünü kullanıyor — kendini koruyan bir
     // antivirüs (Kaspersky/ESET) varken hiçbiri denenmemeli (bkz. AntivirusConflictDetected
@@ -226,7 +227,7 @@ public sealed class DpiEngineManager : IHostedService
             {
                 // engineId'nin TÜM stratejileri/blockcheck2 taraması tükendi — otomatik olarak
                 // EscalationChain'de kendisinden SONRA gelen motora, o da tükenirse bir
-                // sonrakine geçiyoruz (Zapret2 -> Zapret -> ByeDPI -> GoodbyeDPI). AYNI kilit
+                // sonrakine geçiyoruz (Zapret -> Zapret2 -> ByeDPI -> GoodbyeDPI -> TUN). AYNI kilit
                 // altında; SwitchToAsync'i recursive ÇAĞIRMIYORUZ (_switchLock SemaphoreSlim(1,1),
                 // yeniden giriş yapılamaz — deadlock olurdu), bu yüzden mantık satır içi.
                 _logger.LogWarning("{Id} tükendi, otomatik geçiş deneniyor...", engineId);
@@ -414,6 +415,9 @@ public sealed class DpiEngineManager : IHostedService
                     // true'ya ayarlanmıyordu.
                     _settings.Current.Zapret2Verified = true;
                     break;
+                case "tun":
+                    _settings.Current.TunVerified = true;
+                    break;
             }
             _settings.Save();
 
@@ -503,6 +507,9 @@ public sealed class DpiEngineManager : IHostedService
                     _settings.Current.Zapret2Verified = false;
                     _settings.Current.Zapret2VoiceVerified = false;
                     break;
+                case "tun":
+                    _settings.Current.TunVerified = false;
+                    break;
             }
             _settings.Save();
         }
@@ -558,6 +565,7 @@ public sealed class DpiEngineManager : IHostedService
         // motor: zapret2" hatasıyla başarısız oluyordu (canlı testte splitcord.log'da
         // doğrulandı) ve "Argüman Setini Yasakla" da Zapret2 için hiç çalışmıyordu.
         "zapret2" => _settings.Current.Zapret2RejectedArgs,
+        "tun" => _settings.Current.TunRejectedArgs,
         _ => throw new ArgumentException($"Bilinmeyen motor: {engineId}"),
     };
 
@@ -607,6 +615,9 @@ public sealed class DpiEngineManager : IHostedService
                     _settings.Current.Zapret2Verified = false;
                     _settings.Current.Zapret2VoiceVerified = false;
                     break;
+                case "tun":
+                    _settings.Current.TunVerified = false;
+                    break;
             }
             _settings.Save();
         }
@@ -635,6 +646,7 @@ public sealed class DpiEngineManager : IHostedService
                 // tarafındaki "doğrulanmış" rozeti Zapret2 gerçekte doğrulanmış olsa bile HER ZAMAN
                 // false gösteriyordu.
                 "zapret2" => _settings.Current.Zapret2Verified,
+                "tun" => _settings.Current.TunVerified,
                 _ => false,
             };
             return new

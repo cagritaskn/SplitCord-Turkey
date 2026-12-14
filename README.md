@@ -4,7 +4,7 @@
 
 # <p align="center"><strong>SplitCord-Turkey</strong></p>
 
-**SplitCord-Turkey**, Türkiye'deki bazı internet servis sağlayıcılarının DPI (Deep Packet Inspection) tabanlı kısıtlamaları nedeniyle Discord'a erişimde yaşanan sorunları çözmek için geliştirilmiş, Discord'un web istemcisini saran açık kaynaklı bir Windows masaüstü uygulamasıdır. Electron tabanlı olduğu için tarayıcıya yakın bir ağ parmak izi taşır, dört farklı DPI aşım motorunu (Zapret, Zapret2, ByeDPI, GoodbyeDPI) tek bir arayüzden otomatik olarak dener, şifreli DNS desteğiyle DNS tabanlı engellemelere karşı da dayanıklıdır ve kalıcı bir arka plan hizmeti sayesinde sisteminizi her açtığınızda ekstra bir işlem yapmanıza gerek kalmadan çalışır. Resmi Discord Windows uygulamasının yapabildiği çoğu şeyi yapabilecek şekilde tasarlandı ve Vencord'u da isteğe bağlı şekilde destekliyor. Tam otomatik çalışma odaklı hazırlanmış olsa da manuel ve gelişmiş ayarlamalar yapmaya da izin verir.
+**SplitCord-Turkey**, Türkiye'deki bazı internet servis sağlayıcılarının DPI (Deep Packet Inspection) tabanlı kısıtlamaları nedeniyle Discord'a erişimde yaşanan sorunları çözmek için geliştirilmiş, Discord'un web istemcisini saran açık kaynaklı bir Windows masaüstü uygulamasıdır. Electron tabanlı olduğu için tarayıcıya yakın bir ağ parmak izi taşır, beş farklı DPI aşım motorunu (Zapret, Zapret2, ByeDPI, GoodbyeDPI, TUN) tek bir arayüzden otomatik olarak dener, şifreli DNS desteğiyle DNS tabanlı engellemelere karşı da dayanıklıdır ve kalıcı bir arka plan hizmeti sayesinde sisteminizi her açtığınızda ekstra bir işlem yapmanıza gerek kalmadan çalışır. Resmi Discord Windows uygulamasının yapabildiği çoğu şeyi yapabilecek şekilde tasarlandı ve Vencord'u da isteğe bağlı şekilde destekliyor. Tam otomatik çalışma odaklı hazırlanmış olsa da manuel ve gelişmiş ayarlamalar yapmaya da izin verir.
 
 ---
 
@@ -15,7 +15,7 @@ Windows için hazırlanmış kurulum paketini çalıştırarak SplitCord-Turkey'
 1. **[SplitCord-Turkey-Setup-1.0.4.exe](https://github.com/cagritaskn/SplitCord-Turkey/releases/download/1.0.4/SplitCord-Turkey-Setup-1.0.4.exe)** dosyasını indirin. Diğer sürümler için [Releases](https://github.com/cagritaskn/SplitCord-Turkey/releases) sayfasını takip edebilirsiniz.
 2. İndirilen dosyayı çalıştırın. SmartScreen uyarısı görürseniz **(Windows kişisel bilgisayarınızı korudu başlıklı)** pencerede bulunan **Ek bilgi** kısmına tıklayıp daha sonra **Yine de çalıştır** butonuna tıklayın. Set-up, arka planda çalışacak DPI aşım hizmetini (SplitCordDpiService) kaydedebilmek için yönetici izni isteyebilir; kurulum tamamlandıktan sonra uygulama hiçbir zaman yükseltilmiş yetkiyle çalışmaz (Yönetici izni istemez).
 3. Kurulum bitince SplitCord-Turkey'i çalıştırın.
-4. İlk açılışta uygulama sizin için en uygun DPI aşım motorunu ve ayarını bulmak amacıyla Zapret, Zapret2, ByeDPI ve GoodbyeDPI'yi sırayla dener; bu tarama birkaç dakika sürebilir. Bu süre boyunca "Bağlantı hazırlanıyor…" ekranını görmeniz normaldir, taramanın bitmesini bekleyin.
+4. İlk açılışta uygulama sizin için en uygun DPI aşım motorunu ve ayarını bulmak amacıyla Zapret, Zapret2, ByeDPI, GoodbyeDPI ve TUN'u sırayla dener; bu tarama birkaç dakika sürebilir. Bu süre boyunca "Bağlantı hazırlanıyor…" ekranını görmeniz normaldir, taramanın bitmesini bekleyin.
 5. Eğer programın başlık çubuğunda ya da bir uyarı kutucuğunda **"Eylem Gerekiyor"** ifadesini görürseniz bu uyarıya tıklayarak gerekli eylemleri uygulamanız gerekir, aksi halde SplitCord-Turkey beklendiği gibi çalışmayabilir.
 
 > [!NOTE]
@@ -25,7 +25,7 @@ Windows için hazırlanmış kurulum paketini çalıştırarak SplitCord-Turkey'
 
 ## Linux Kullanımı
 
-SplitCord-Turkey'in Debian/Ubuntu tabanlı dağıtımlar için (Linux Mint'te test edildi) `.deb` paketi olarak sunulan bir Linux sürümü de bulunur. Motor seti Windows'tan biraz farklıdır: WinDivert yerine NFQUEUE/iptables kullanılır, GoodbyeDPI Linux'a özgü bir karşılığı olmadığı için bulunmaz — Otomatik modun motor sırası **Zapret → Zapret2 → ByeDPI**'dir.
+SplitCord-Turkey'in Debian/Ubuntu tabanlı dağıtımlar için (Linux Mint'te test edildi) `.deb` paketi olarak sunulan bir Linux sürümü de bulunur. Motor seti Windows'tan biraz farklıdır: WinDivert yerine NFQUEUE/iptables kullanılır, GoodbyeDPI Linux'a özgü bir karşılığı olmadığı için bulunmaz, TUN da şimdilik yalnızca Windows'ta vardır — Otomatik modun motor sırası **Zapret → Zapret2 → ByeDPI**'dir.
 
 1. [Releases](https://github.com/cagritaskn/SplitCord-Turkey/releases) sayfasından [SplitCord-Turkey-Linux-1.0.4-AMD64.deb](https://github.com/cagritaskn/SplitCord-Turkey/releases/download/1.0.4/SplitCord-Turkey-Linux-1.0.4-AMD64.deb) dosyasını indirin.
 2. Paketi kurun:
@@ -77,7 +77,7 @@ Ayarlardaki Hakkında ve Güncelleme bölümünde bulunan **Tüm Ayarları Sıf�
 ## Özellikler
 
 - **Discord'a görsel ve işlevsel olarak birebir yakın bir arayüz.** Kendi özel başlık çubuğu, bildirimleri, tepsi simgesi ve ekran paylaşımı seçicisiyle resmi masaüstü istemcisinin yerini alabilecek şekilde tasarlanmıştır.
-- **Dört DPI aşım motoru, tek uygulama:** Zapret (sistem geneli, WinDivert tabanlı — Otomatik modun giriş noktasıdır), Zapret2 (sistem geneli, WinDivert tabanlı — blockcheck2 ile otomatik strateji keşfi yapar), ByeDPI (yalnızca bu uygulamanın trafiğini kapsayan yerel proxy) ve GoodbyeDPI (sistem geneli, WinDivert tabanlı). Otomatik modda motorlar sırayla denenir, çalışan ilk ayar kaydedilip kullanılır.
+- **Beş DPI aşım motoru, tek uygulama:** Zapret (sistem geneli, WinDivert tabanlı — Otomatik modun giriş noktasıdır), Zapret2 (sistem geneli, WinDivert tabanlı — blockcheck2 ile otomatik strateji keşfi yapar), ByeDPI (yalnızca bu uygulamanın trafiğini kapsayan yerel proxy), GoodbyeDPI (sistem geneli, WinDivert tabanlı) ve TUN (sing-box ile sanal ağ bağdaştırıcısı — yalnızca Discord bağlantılarını kapsar, WinDivert kullanmaz; Otomatik modda en son denenir). Otomatik modda motorlar sırayla denenir, çalışan ilk ayar kaydedilip kullanılır.
 - **Otomatik ve Manuel mod.** Otomatik modda uygulama sizin için en uygun motoru ve stratejiyi bulur; Manuel modda hangi motorun, hangi parametrelerle çalışacağını kendiniz seçebilirsiniz.
 - **Dışlamalar (hostlist) yönetimi.** Zapret ve Zapret2 sistem geneli çalışırken, DPI aşım tekniğinin (fake paket/parçalama vb.) hiç uygulanmayacağı domainleri (ve alt alan adlarını) DPI Aşımı > Dışlamalar penceresinden yönetebilirsiniz — kendi domaininizi ekleyip kaldırabilir, listeyi manuel olarak da düzenleyebilirsiniz. Liste, SplitCord-Turkey'in resmi deposundaki güncel listeyle otomatik (belirlediğiniz aralıkta) ya da "Şimdi Güncelle" butonuyla elle senkronize edilir; sizin eklediğiniz domainler bu güncellemeyle asla silinmez.
 - **Şifreli DNS desteği (DoH/DNSCrypt, isteğe bağlı DoT/DoQ).** DNS seviyesinde yaşanan engellemelere karşı Zapret/Zapret2/ByeDPI, DoH → DNSCrypt → DNS'siz sırasıyla otomatik olarak dener (DoT/DoQ sabit 853 portunda çalıştığı ve birçok ISP tarafından protokole bakılmaksızın toptan engellendiği için otomatik sıradan çıkarıldı, Manuel moddan hâlâ elle sabitlenebilir); DoH sağlayıcıları arasında, diğerlerinin tamamı engellendiğinde devreye giren bir NextDNS yedeği de bulunur. Sağlayıcıları Ayarlar ekranından kendiniz de özelleştirebilirsiniz.
@@ -105,11 +105,11 @@ Her iki platformda da Chromium'un yerleşik **ECH (Encrypted Client Hello)** des
 
 ### Windows
 
-**SplitCordDpiService**, SYSTEM yetkisiyle arka planda çalışan bir Windows Service'tir. Zapret, Zapret2, ByeDPI ve GoodbyeDPI süreçlerini yönetir. Kurulum sırasında yalnızca **bir kez** yönetici izni ister; sonrasında hiçbir zaman tekrar UAC istemi çıkmaz. Bu hizmet yalnızca SplitCord-Turkey çalışırken işlevini sürdürür.
+**SplitCordDpiService**, SYSTEM yetkisiyle arka planda çalışan bir Windows Service'tir. Zapret, Zapret2, ByeDPI, GoodbyeDPI ve TUN (sing-box) süreçlerini yönetir. Kurulum sırasında yalnızca **bir kez** yönetici izni ister; sonrasında hiçbir zaman tekrar UAC istemi çıkmaz. Bu hizmet yalnızca SplitCord-Turkey çalışırken işlevini sürdürür.
 
-ByeDPI aktifken yalnızca bu uygulamanın trafiği, kendi başlattığı bir SOCKS5 proxy üzerinden yönlendirilir (sisteminizin geri kalanı etkilenmez). Zapret, Zapret2 ve GoodbyeDPI ise **WinDivert** sürücüsü ile sistem genelinde çalışır; bu üç motordan aynı anda yalnızca biri aktif olabilir.
+ByeDPI aktifken yalnızca bu uygulamanın trafiği, kendi başlattığı bir SOCKS5 proxy üzerinden yönlendirilir (sisteminizin geri kalanı etkilenmez). Zapret, Zapret2 ve GoodbyeDPI ise **WinDivert** sürücüsü ile sistem genelinde çalışır; bu üç motordan aynı anda yalnızca biri aktif olabilir. TUN ise WinDivert yerine sing-box'ın açtığı sanal bir ağ bağdaştırıcısını kullanır: yalnızca Discord'un adres aralığı (ve İSS'nin DNS engel sayfası) bu bağdaştırıcıya yönlendirilir, Discord alan adları şifreli DNS ile çözülür ve bağlantının ilk TLS paketi parçalanarak gönderilir; diğer uygulamaların trafiğine dokunulmaz.
 
-Otomatik modun giriş noktası **Zapret**'tir: önceden bilinen, hızlıca denenen sabit bir strateji listesi kullanır. Zapret tükenirse sırasıyla **Zapret2** (bol-van/zapret2 projesinin resmi keşif aracı olan **blockcheck2**'yi kullanarak discord.com için gerçekten çalışan bir strateji arar, hem metin/TLS hem de sesli (UDP/STUN) bağlantıyı doğrular — sabit listeye kıyasla çok daha kapsamlı ama daha uzun sürebilir), ByeDPI ve GoodbyeDPI denenir.
+Otomatik modun giriş noktası **Zapret**'tir: önceden bilinen, hızlıca denenen sabit bir strateji listesi kullanır. Zapret tükenirse sırasıyla **Zapret2** (bol-van/zapret2 projesinin resmi keşif aracı olan **blockcheck2**'yi kullanarak discord.com için gerçekten çalışan bir strateji arar, hem metin/TLS hem de sesli (UDP/STUN) bağlantıyı doğrular — sabit listeye kıyasla çok daha kapsamlı ama daha uzun sürebilir), ByeDPI, GoodbyeDPI ve son olarak TUN denenir.
 
 ### Linux
 
@@ -157,6 +157,7 @@ SplitCord-Turkey, kaynak koddan da derlenerek çalıştırılabilir.
 
 - **.NET 8.0 SDK** veya üzeri
 - **Node.js 22.12** veya üzeri (Electron 44'ün gerektirdiği minimum sürüm)
+- Güncel bir **Go** sürümü ve **Git** (TUN motorunun kullandığı sing-box kaynaktan derlenir) ile ByeDPI için **MinGW-w64 gcc**
 - **Windows 10/11** işletim sistemi
 
 ### Derleme Adımları
@@ -233,6 +234,7 @@ AppImage'ın kurulum gerektirmeyen yapısı, bağımlılık kontrolleri ve dağ�
 - **[dnsproxy](https://github.com/AdguardTeam/dnsproxy)** by **[AdguardTeam](https://github.com/AdguardTeam)**
 - **[nextdns](https://github.com/nextdns/nextdns)** by **[NextDNS](https://github.com/nextdns)**
 - **[WinDivert](https://github.com/basil00/WinDivert)** by **[basil00](https://github.com/basil00)**
+- **[sing-box](https://github.com/SagerNet/sing-box)** by **[SagerNet](https://github.com/SagerNet)** (yalnızca Windows, TUN motoru)
 - **[arRPC](https://github.com/OpenAsar/arrpc)** by **[OpenAsar](https://github.com/OpenAsar)**
 - **[Vencord](https://github.com/Vendicated/Vencord)** by **[Vendicated](https://github.com/Vendicated)**
 - **[Electron](https://github.com/electron/electron)**

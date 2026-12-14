@@ -6,6 +6,7 @@
   "scripts": {
     "fetch-binaries": "node scripts/fetch-binaries.js",
     "build-byedpi": "node scripts/build-byedpi.js",
+    "build-singbox": "node scripts/build-singbox.js",
     "build-vencord": "node scripts/build-vencord.js",
     "update-detectable-games": "node scripts/update-detectable-games.js"
   },

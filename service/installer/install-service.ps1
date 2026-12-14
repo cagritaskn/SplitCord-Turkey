@@ -32,6 +32,16 @@ function Stop-DpiChildProcesses {
     foreach ($name in $names) {
         Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
+    # sing-box (TUN motoru) GENEL bir isim (ör. SplitWire-Turkey'in TUN'u da kullaniyor) --
+    # yalnizca bizim bundled kopyamizdan calisani kapatiyoruz.
+    try {
+        $bundledSingBoxDir = Join-Path $PSScriptRoot "bin\singbox"
+        Get-CimInstance Win32_Process -Filter "Name = 'sing-box.exe'" -ErrorAction Stop | ForEach-Object {
+            if ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($bundledSingBoxDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+        }
+    } catch {}
 }
 
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {

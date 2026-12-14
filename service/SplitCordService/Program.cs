@@ -38,7 +38,8 @@ builder.Services.AddSingleton<ByeDpiEngine>();
 builder.Services.AddSingleton<GoodbyeDpiEngine>();
 builder.Services.AddSingleton<ZapretEngine>();
 builder.Services.AddSingleton<Zapret2Engine>();
-// Sıra Zapret, Zapret2, ByeDPI, GoodbyeDPI — Otomatik modun giriş noktası/eskalasyon
+builder.Services.AddSingleton<TunEngine>();
+// Sıra Zapret, Zapret2, ByeDPI, GoodbyeDPI, TUN — Otomatik modun giriş noktası/eskalasyon
 // sırasıyla (bkz. DpiEngineManager.SwitchToAsync) ve Manuel moddaki motor kart sırasıyla
 // (bu liste sırası doğrudan DpiEngineManager._engines'e, oradan da GetStatus().engines'e
 // yansıyor) tutarlı olsun diye.
@@ -46,6 +47,7 @@ builder.Services.AddSingleton<IDpiEngine>(sp => sp.GetRequiredService<ZapretEngi
 builder.Services.AddSingleton<IDpiEngine>(sp => sp.GetRequiredService<Zapret2Engine>());
 builder.Services.AddSingleton<IDpiEngine>(sp => sp.GetRequiredService<ByeDpiEngine>());
 builder.Services.AddSingleton<IDpiEngine>(sp => sp.GetRequiredService<GoodbyeDpiEngine>());
+builder.Services.AddSingleton<IDpiEngine>(sp => sp.GetRequiredService<TunEngine>());
 
 builder.Services.AddSingleton<DpiEngineManager>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DpiEngineManager>());

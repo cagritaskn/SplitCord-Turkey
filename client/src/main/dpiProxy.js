@@ -37,7 +37,11 @@ async function applyDpiProxy() {
     // engelli) neredeyse her zaman başarısız oluyor (canlı testte doğrulandı). Bu yüzden
     // Zapret aktifken Google DoH ZORLANMAYA DEVAM EDİYOR — bu, sistem/adaptör DNS
     // ayarlarına dokunmayan, yalnızca bu Electron sürecine özel bir ayar (bkz. secureDns.js).
-    await configureSecureDns(active?.running && active.id === 'goodbyedpi');
+    // TUN (sing-box) da sistem çözümleyicisini kullanıyor: İSS'nin Discord için döndürdüğü
+    // engel IP'si TUN'a yönlendirilip orada şifreli DNS ile yeniden çözülüyor; servisin
+    // bağlantı testi de bu yoldan yapılıyor (bkz. TunEngine.cs). Zorunlu DoH sunucusu
+    // TUN'un kapsamı dışında kaldığı için engellenirse bağlantıyı tek başına bozabilirdi.
+    await configureSecureDns(active?.running && (active.id === 'goodbyedpi' || active.id === 'tun'));
     logEvent('proxy-direct', { activeEngineId: status.activeEngineId, detail: active?.detail });
   } catch (err) {
     // DPI Service kurulu değil veya çalışmıyor; aşağıda direct moda düşülüyor.

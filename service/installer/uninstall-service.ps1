@@ -72,6 +72,19 @@ function Stop-DpiChildProcesses {
     } catch {
         Write-UninstallLog "Stop-DpiChildProcesses: bash.exe temizligi basarisiz: $($_.Exception.Message)"
     }
+
+    # sing-box (TUN motoru) da GENEL bir isim (ör. SplitWire-Turkey'in TUN'u da kullaniyor) --
+    # yalnizca bizim bundled kopyamizdan calisani kapatiyoruz.
+    try {
+        $bundledSingBoxDir = Join-Path $OriginalScriptDir "bin\singbox"
+        Get-CimInstance Win32_Process -Filter "Name = 'sing-box.exe'" -ErrorAction Stop | ForEach-Object {
+            if ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($bundledSingBoxDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+            }
+        }
+    } catch {
+        Write-UninstallLog "Stop-DpiChildProcesses: sing-box temizligi basarisiz: $($_.Exception.Message)"
+    }
 }
 
 # 0) KRİTİK — canlı testte bulunan bir bug: servis kurulumu sırasında (install-service.ps1)

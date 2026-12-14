@@ -58,6 +58,12 @@ public sealed class ServiceSettings
     /// <summary>ByeDpiRejectedArgs ile aynı mantık, Zapret2 için (bkz. Zapret2Engine.StartAsync).</summary>
     public List<string> Zapret2RejectedArgs { get; set; } = new();
 
+    /// <summary>ByeDpiVerified ile aynı mantık, TUN (sing-box) için (bkz. TunEngine.StartAsync).</summary>
+    public bool TunVerified { get; set; } = false;
+
+    /// <summary>ByeDpiRejectedArgs ile aynı mantık, TUN için (bkz. TunEngine.StartAsync).</summary>
+    public List<string> TunRejectedArgs { get; set; } = new();
+
     /// <summary>Motor id'sine göre kalıcı, kullanıcı tarafından Ayarlar ekranından değiştirilebilen
     /// ek komut satırı argümanları. Zapret için boş string, motorun kendi gömülü resmi Discord
     /// stratejisini (bkz. ZapretEngine.BuildDefaultDiscordStrategyArgs) kullanacağı anlamına gelir.</summary>
@@ -75,6 +81,9 @@ public sealed class ServiceSettings
         // anlamına gelir (bkz. Zapret2Engine.StartAsync) — Zapret'in kendi boş-string
         // davranışıyla aynı.
         ["zapret2"] = "",
+        // TUN motorunun "argümanı" bir TLS parçalama stratejisinin adıdır (bkz. TunEngine.Strategies);
+        // boşsa ilk açılışta stratejiler sırayla denenir.
+        ["tun"] = "",
     };
 
     /// <summary>Yerel şifreli DNS yönlendiricisinin (bkz. EncryptedDnsForwarder.cs) sırayla
@@ -314,6 +323,7 @@ public sealed class SettingsStore
                 case "goodbyedpi": loaded.GoodbyeDpiVerified = false; break;
                 case "zapret": loaded.ZapretVerified = false; break;
                 case "zapret2": loaded.Zapret2Verified = false; loaded.Zapret2VoiceVerified = false; break;
+                case "tun": loaded.TunVerified = false; break;
             }
         }
 

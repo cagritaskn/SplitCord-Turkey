@@ -15,6 +15,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const AdmZip = require('adm-zip');
 const { buildByeDpi } = require('./build-byedpi');
+const { buildSingBox } = require('./build-singbox');
 
 const RESOURCES_BIN = path.join(__dirname, '..', 'resources', 'bin');
 
@@ -142,6 +143,7 @@ async function main() {
     await fetchTarget(target);
   }
   buildByeDpi();
+  buildSingBox();
   console.log('\nTüm DPI araçları hazır. Servisi yeniden build etmeyi unutma: dotnet build service/SplitCordService');
 }
 

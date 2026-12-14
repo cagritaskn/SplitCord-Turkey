@@ -28,7 +28,7 @@ const FALLBACK_DOH_URL = 'https://dns.google/dns-query';
  * potansiyel olarak zehirli/engelliyse Zapret neredeyse her zaman başarısız oluyor (canlı
  * testte doğrulandı).
  *
- * useSystemResolver=true (yalnızca GoodbyeDPI aktifken): secure DNS KAPATILIR, Chromium
+ * useSystemResolver=true (GoodbyeDPI ya da TUN aktifken; TUN için bkz. dpiProxy.js): secure DNS KAPATILIR, Chromium
  * işletim sisteminin yapılandırdığı çözümleyiciyi kullanır. ÖNEMLİ: GoodbyeDPI kendi DNS
  * yönlendirmesini (--dns-addr/--dnsv6-addr, WinDivert ile SİSTEM GENELİ) yapıyor — bu
  * yalnızca düz UDP:53 sorgularını yakalıyor. Chromium'un DoH'u ZORLANIRSA sorgular bunun
