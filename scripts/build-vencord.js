@@ -25,7 +25,9 @@ const VENCORD_REPO = 'https://github.com/Vendicated/Vencord.git';
 // KASITLI PİNLENDİ: Vencord'un webpack iç yapısına yaptığı yamalar Discord güncellemeleriyle
 // kırılabiliyor -- rastgele bir "latest" clone yerine canlı testte doğrulanmış, bilinen-
 // çalışan bir commit'e sabitlendi. Güncellemek isteyen biri bu hash'i bilerek değiştirmeli.
-const VENCORD_COMMIT = '59a54286542651fff5ea53f0ce6cadf2a6aa7521';
+// v1.15.22 (GitHub issue #12/#15/#16: 1.15.6 ile Discord'un güncel sürümünde siyah ekran ve
+// eklenti ayarlarında çökme/kararma bildirildi).
+const VENCORD_COMMIT = 'd2ca11f59747f1c4fb7c10a3fee62c2ef40186f2';
 
 // KULLANICI TALEBİ: Vencord ilk kez etkinleştirildiğinde "WebScreenShare" eklentisi
 // (src/plugins/webScreenShare.browser) varsayılan AÇIK geliyordu. Bu eklenti start()'ta
