@@ -194,7 +194,7 @@ public sealed class ServiceSettings
 /// dizinine yazmak gerekiyor.</summary>
 public sealed class SettingsStore
 {
-    private static readonly string FilePath = Path.Combine(
+    private static readonly string DefaultFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "SplitCord",
         "service-settings.json");
@@ -205,8 +205,17 @@ public sealed class SettingsStore
 
     private readonly object _lock = new();
 
-    public SettingsStore()
+    private readonly string FilePath;
+
+    public SettingsStore() : this(DefaultFilePath)
     {
+    }
+
+    /// <summary>Ayarları belirtilen dosyada tutar. Yalnızca motor geçişlerini gerçek servisin
+    /// ayar dosyasına dokunmadan simüle eden testler için.</summary>
+    public SettingsStore(string filePath)
+    {
+        FilePath = filePath;
         Current = Load();
     }
 
@@ -278,7 +287,7 @@ public sealed class SettingsStore
         },
     };
 
-    private static ServiceSettings Load()
+    private ServiceSettings Load()
     {
         try
         {
