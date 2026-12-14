@@ -45,6 +45,8 @@ public static class EngineArgsValidator
         // winws2 (zapret2) -- seçenek tablosu: zapret2 nfq2/nfqws.c long_options
         "--lua-init",
         "--lua-gc",
+        // zapret2 1.0.9+: Lua yorumlayıcı modu -- korumalı alanı ve yetki düşürmeyi kapatır.
+        "--interpreter",
         "--writable",
         "--chdir",
         // winws / winws2
