@@ -181,7 +181,12 @@ function createTrayUnsafe(mainWindow) {
     mainWindow.focus();
   });
 
-  const refreshContextMenu = () => tray.setContextMenu(buildMenu());
+  // Tray before-quit'te destroy ediliyor; sonrasında gelen show/hide olayları ya da geç
+  // dönen refreshStatusLabel isteği yok edilmiş tray'e dokunmasın ("Tray is destroyed").
+  const refreshContextMenu = () => {
+    if (tray.isDestroyed()) return;
+    tray.setContextMenu(buildMenu());
+  };
   mainWindow.on('show', refreshContextMenu);
   mainWindow.on('hide', refreshContextMenu);
   // Aşağıdaki refreshStatusLabel() ilk (asenkron) çağrısı sonuçlanana kadar tray'in HİÇ
@@ -197,6 +202,7 @@ function createTrayUnsafe(mainWindow) {
   // sanılarak güncelleme atlanıyordu (rozet hiç görünmüyordu).
   let currentIconKey = null;
   function refreshTrayIcon() {
+    if (tray.isDestroyed()) return;
     const state = voiceState.getLastState();
     const file = iconFileForState(state);
     const showBadge =

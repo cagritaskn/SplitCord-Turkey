@@ -146,6 +146,7 @@ function createTray(mainWindow) {
   // sanılarak güncelleme atlanıyordu (rozet hiç görünmüyordu).
   let currentIconKey = null;
   function refreshTrayIcon() {
+    if (tray.isDestroyed()) return;
     const state = voiceState.getLastState();
     const file = iconFileForState(state);
     const showBadge =

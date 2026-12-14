@@ -1,6 +1,6 @@
 'use strict';
 
-const { BrowserWindow, shell, nativeTheme } = require('electron');
+const { app, BrowserWindow, shell, nativeTheme } = require('electron');
 const path = require('node:path');
 const { loadAppIcon } = require('./icon');
 const { startDynamicColorSampling, setOnPaletteChanged } = require('./dynamicColor');
@@ -216,6 +216,13 @@ function createMainWindow() {
   // Resmi Discord istemcisiyle aynı davranış: pencereyi kapatmak uygulamayı kapatmaz,
   // arka planda kalır (bildirimler ve DPI durumu böylece çalışmaya devam eder).
   // Gerçek çıkış yalnızca tray menüsünden (mainWindow.isQuitting=true set edilerek) yapılır.
+  // Çıkış tray menüsü dışından da gelebilir (oturum kapatma/sistem kapanışı, SIGTERM,
+  // app.quit() çağıran başka bir yol). Eskiden bu durumda isQuitting hiç set edilmediği için
+  // pencere kapanmak yerine gizleniyor ve uygulama ancak ölümcül hata yolundan kapanıyordu.
+  app.on('before-quit', () => {
+    if (!mainWindow.isDestroyed()) mainWindow.isQuitting = true;
+  });
+
   mainWindow.on('close', (event) => {
     if (!mainWindow.isQuitting) {
       event.preventDefault();
