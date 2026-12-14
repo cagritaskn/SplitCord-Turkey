@@ -617,7 +617,7 @@ public sealed class Zapret2Engine : IDpiEngine, IDnsTierAware
         if (forceDoh)
         {
             var dohAddresses = _settings.Current.DnsProviders
-                .Where(p => p.Protocol == DnsProtocol.Doh)
+                .Where(p => p.Protocol == DnsProtocol.Doh && DnsAddressValidator.GetError(DnsProtocol.Doh, p.Address) is null)
                 .Select(p => p.Address);
             psi.Environment["SECURE_DNS"] = "1";
             psi.Environment["DOH_SERVERS"] = string.Join(" ", dohAddresses);

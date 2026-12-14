@@ -146,15 +146,12 @@ public static class LocalApiEndpoints
                     return Results.BadRequest(new { error = $"Bilinmeyen DNS protokolü: {item.Protocol}" });
                 }
 
-                string? validationError = protocol switch
-                {
-                    DnsProtocol.Doh when !address.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-                        => $"Geçersiz DoH adresi (https:// ile başlamalı): {address}",
-                    DnsProtocol.DnsCrypt when !address.StartsWith("sdns://", StringComparison.OrdinalIgnoreCase)
-                        => $"Geçersiz DNSCrypt adresi (sdns:// ile başlamalı): {address}",
-                    DnsProtocol.NextDns => "Bu protokol elle eklenemez.",
-                    _ => null,
-                };
+                // GÜVENLİK: Boşluklar, tırnak işaretleri, kontrol karakterleri ve protokole uymayan
+                // biçimler reddedilir (bkz. DnsAddressValidator -- DoH adresleri blockcheck2 içinde
+                // curl'e aktarılır).
+                string? validationError = protocol == DnsProtocol.NextDns
+                    ? "Bu protokol elle eklenemez."
+                    : DnsAddressValidator.GetError(protocol, address);
                 if (validationError is not null)
                 {
                     return Results.BadRequest(new { error = validationError });
