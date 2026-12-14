@@ -143,6 +143,9 @@ jobs:
             done < <(echo "$out" | grep '=>')
           done < <(sudo find /opt/splitcord/bin -type f \( -perm -u+x -o -name '*.so*' \) -print0)
           echo "$checked ELF dosyası kontrol edildi."
+          for b in /opt/splitcord/bin/nftables/nft /opt/splitcord/bin/zapret/nfq/nfqws /opt/splitcord/bin/zapret2/nfq2/nfqws2; do
+            echo "--- ldd $b"; ldd "$b" 2>&1 || true
+          done
           [ "$checked" -gt 0 ] || { echo "::error::Kontrol edilecek ELF dosyası bulunamadı"; exit 1; }
           exit $failed
 
