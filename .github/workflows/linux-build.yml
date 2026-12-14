@@ -117,16 +117,34 @@ jobs:
       # eksik görünen bir kütüphane, Arch gibi dağıtımlarda da eksik demektir (issue #11).
       - name: Gömülü kütüphaneleri kontrol et
         run: |
-          missing=0
+          # Ayrıca: gömülü klasörde kopyası olan bir kütüphane sistemden DEĞİL o klasörden
+          # yüklenmeli -- aksi halde sistemde o kütüphane olmayan dağıtımlarda bulunamaz.
+          failed=0
+          checked=0
           while IFS= read -r -d '' f; do
             head -c 4 "$f" | grep -q 'ELF' || continue
+            checked=$((checked + 1))
+            dir=$(dirname "$f")
+            if [ -d "$dir/lib" ]; then bundled="$dir/lib"
+            elif [ "$(basename "$dir")" = lib ]; then bundled="$dir"
+            else bundled=""; fi
             out=$(ldd "$f" 2>&1 || true)
             if echo "$out" | grep -q "not found"; then
               echo "::error::$f: $(echo "$out" | grep 'not found' | tr -s ' \t' ' ' | paste -sd ';')"
-              missing=1
+              failed=1
             fi
-          done < <(sudo find /opt/splitcord/bin -type f -perm -u+x -print0)
-          exit $missing
+            [ -n "$bundled" ] || continue
+            while read -r name _ path _; do
+              [ -e "$bundled/$name" ] || continue
+              case "$path" in
+                "$bundled"/*) ;;
+                *) echo "::error::$f: $name gömülü kopya yerine $path konumundan yükleniyor"; failed=1 ;;
+              esac
+            done < <(echo "$out" | grep '=>')
+          done < <(sudo find /opt/splitcord/bin -type f \( -perm -u+x -o -name '*.so*' \) -print0)
+          echo "$checked ELF dosyası kontrol edildi."
+          [ "$checked" -gt 0 ] || { echo "::error::Kontrol edilecek ELF dosyası bulunamadı"; exit 1; }
+          exit $failed
 
       # Uygulama iki kez açılıyor: önce varsayılan ayarlarla (Vencord kapalı), sonra Vencord
       # açıkken. Her seferinde 60 sn çalışması, ekran görüntüsü alınması ve SIGTERM ile
