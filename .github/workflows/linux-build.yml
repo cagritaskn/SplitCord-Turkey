@@ -127,10 +127,23 @@ jobs:
           import -window root out/screenshot.png || true
 
           if kill -0 "$APP_PID" 2>/dev/null; then
-            echo "Uygulama 60 saniye sonra hâlâ çalışıyor."
-            kill "$APP_PID" || true
-            sleep 3
-            pkill -f /opt/SplitCord-Turkey/splitcord-turkey || true
+            echo "Uygulama 60 saniye sonra hâlâ çalışıyor. SIGTERM ile kapatılıyor..."
+            kill -TERM "$APP_PID" || true
+            for i in $(seq 1 20); do
+              kill -0 "$APP_PID" 2>/dev/null || break
+              sleep 1
+            done
+            if kill -0 "$APP_PID" 2>/dev/null; then
+              echo "Uygulama SIGTERM'den 20 saniye sonra hâlâ kapanmadı" >&2
+              pkill -KILL -f /opt/SplitCord-Turkey/splitcord-turkey || true
+              exit 1
+            fi
+            if grep -q "fatal-main-process-error" ~/.config/splitcord-client-linux/splitcord.log 2>/dev/null; then
+              echo "Uygulama günlüğünde ölümcül hata var:" >&2
+              grep "fatal-main-process-error" ~/.config/splitcord-client-linux/splitcord.log >&2
+              exit 1
+            fi
+            echo "Uygulama düzgün kapandı."
           else
             CODE=0; wait "$APP_PID" || CODE=$?
             echo "Uygulama erken kapandı (çıkış kodu $CODE). Çıktı:" >&2
