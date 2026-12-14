@@ -33,7 +33,7 @@ Metin trafiğinin aksine sesli bağlantı için WinDivert'siz bir alternatif **y
 SplitCord-Turkey tamamen açık kaynak kodludur; tüm kaynak kod [GitHub deposundan](https://github.com/cagritaskn/SplitCord-Turkey) incelenebilir, tercih edilirse kendiniz de derleyebilirsiniz. Programı kullanmak istemeyen ve güvenmeyen kullanıcılar programı kullanmak zorunda değildir, kullanmak tamamen sizin inisiyatifinizdedir.
 
 > [!NOTE]
-> **[SplitCord-Turkey 1.0.4 kurulum dosyası VirusTotal sonuçları](https://www.virustotal.com/gui/file/f4e5d0dda8ccf8a03d04a714b8210184325e392a4cd78c61ef9b4c3926582d7c)** — bu tespitlerin sebebi de yukarıda anlatılan WinDivert sınıflandırmasıdır; kurulum dosyasının kendisi arka planda çalışacak bir Windows Service kaydettiği ve sistem üzerinde değişiklik yaptığı için bazı az kullanılan, güvenilirliği düşük antivirüs motorları tarafından hatalı (false positive) olarak işaretlenebilir.
+> **[SplitCord-Turkey 1.0.5 kurulum dosyası VirusTotal sonuçları](https://www.virustotal.com/gui/file-analysis/Y2FjMmYyY2IzMmQ4NTgzOGVmNWM4Y2M0ZWM2MjdlYTg6MTc5NzI3ODA0OA==)** — bu tespitlerin sebebi de yukarıda anlatılan WinDivert sınıflandırmasıdır; kurulum dosyasının kendisi arka planda çalışacak bir Windows Service kaydettiği ve sistem üzerinde değişiklik yaptığı için bazı az kullanılan, güvenilirliği düşük antivirüs motorları tarafından hatalı (false positive) olarak işaretlenebilir.
 
 > [!NOTE]
 > **SmartScreen "Windows kişisel bilgisayarınızı korudu"** uyarısı, imzalanmamış yazılımların tamamında çalıştırmadan önce görünür. Bunun sebebi, yazılımların uluslararası kod imzalama sertifikasına tabi olma zorunluluğudur. Ancak bu imzalama işlemi döviz kuru üzerinden düzenli ödeme gerektirdiğinden ve bağımsız, gelir elde etmeyen bir geliştirici tarafından hazırlandığından dolayı yazılım imzalanamıyor.
@@ -47,7 +47,7 @@ SplitCord-Turkey tamamen açık kaynak kodludur; tüm kaynak kod [GitHub deposun
 
 ### Seçenek 1 — ByeDPI ile devam edin (yalnızca metin/mesajlaşma için yeterli)
 
-SplitCord-Turkey, Kaspersky veya ESET tespit ettiğinde otomatik olarak **ByeDPI**'yi kullanır. ByeDPI, WinDivert kullanmayan, yalnızca bu uygulamanın kendi trafiğini kapsayan bir yerel proxy olduğu için antivirüs yazılımlarıyla çakışmaz ve admin yetkisi de gerektirmez. Discord'u yalnızca mesajlaşmak için kullanan kullanıcılar için ek bir işlem yapmadan bu yeterlidir.
+SplitCord-Turkey, Kaspersky veya ESET tespit ettiğinde otomatik olarak **ByeDPI**'yi kullanır. ByeDPI, WinDivert kullanmayan, yalnızca bu uygulamanın kendi trafiğini kapsayan bir yerel proxy olduğu için antivirüs yazılımlarıyla çakışmaz ve admin yetkisi de gerektirmez. Discord'u yalnızca mesajlaşmak için kullanan kullanıcılar için ek bir işlem yapmadan bu yeterlidir. ByeDPI Discord'a erişemezse otomatik mod son olarak **TUN** motorunu (yalnızca Windows) dener; TUN da WinDivert kullanmaz, sing-box ile açılan sanal bir ağ bağdaştırıcısı üzerinden yalnızca Discord'un metin/HTTPS trafiğini kapsar.
 
 > [!NOTE]
 > Bu seçenek **sesli kanalları çalıştırmaz** (yukarıdaki "Ses Bağlantıları Neden Çalışmayacak" bölümüne bakın). Sesli kanalları kullanmak istiyorsanız Seçenek 2 veya Seçenek 3'ü uygulamanız gerekir.
