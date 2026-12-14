@@ -18,6 +18,14 @@ const { registerProtocolHandler, extractProtocolUrlFromArgv, parseDiscordUri } =
 const { startRichPresence } = require('./richPresence');
 const serviceClient = require('./serviceClient');
 
+// GitHub issue #14: görev çubuğuna sabitlenen SplitCord-Turkey, yeniden başlatınca ayrı bir
+// simge olarak açılıyordu. electron-builder'ın NSIS kısayolları AppUserModelID olarak
+// build.appId'yi kullanıyor; çalışan süreç kendi kimliğini hiç bildirmediği için Windows
+// sabitlenmiş kısayolla çalışan pencereyi farklı uygulamalar sayıyordu.
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.splitcord.turkey');
+}
+
 // Ana süreçte yakalanmamış bir hata (ör. arRPC köprü portu çakışması, beklenmeyen bir
 // çökme) Electron'un varsayılan hata penceresini gösterse de süreci HER ZAMAN güvenilir
 // şekilde sonlandırmıyor — bu da (ör. arRPC'nin tuttuğu 1337 portu gibi) zombi bir süreç
