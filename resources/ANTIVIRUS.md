@@ -33,7 +33,7 @@ Metin trafiğinin aksine sesli bağlantı için WinDivert'siz bir alternatif **y
 SplitCord-Turkey tamamen açık kaynak kodludur; tüm kaynak kod [GitHub deposundan](https://github.com/cagritaskn/SplitCord-Turkey) incelenebilir, tercih edilirse kendiniz de derleyebilirsiniz. Programı kullanmak istemeyen ve güvenmeyen kullanıcılar programı kullanmak zorunda değildir, kullanmak tamamen sizin inisiyatifinizdedir.
 
 > [!NOTE]
-> **[SplitCord-Turkey 1.0.5 kurulum dosyası VirusTotal sonuçları](https://www.virustotal.com/gui/file-analysis/Y2FjMmYyY2IzMmQ4NTgzOGVmNWM4Y2M0ZWM2MjdlYTg6MTc5NzI3ODA0OA==)** — bu tespitlerin sebebi de yukarıda anlatılan WinDivert sınıflandırmasıdır; kurulum dosyasının kendisi arka planda çalışacak bir Windows Service kaydettiği ve sistem üzerinde değişiklik yaptığı için bazı az kullanılan, güvenilirliği düşük antivirüs motorları tarafından hatalı (false positive) olarak işaretlenebilir.
+> **[SplitCord-Turkey 1.0.5 kurulum dosyası VirusTotal sonuçları](https://www.virustotal.com/gui/file-analysis/Y2FjMmYyY2IzMmQ4NTgzOGVmNWM4Y2M0ZWM2MjdlYTg6MTc5NzI3ODA0OA==)** — bu tespitlerin sebebi de yukarıda anlatılan WinDivert sınıflandırmasıdır; kurulum dosyasının kendisi arka planda çalışacak bir Windows Service kaydettiği ve sistem üzerinde değişiklik yaptığı için bazı az kullanılan, güvenilirliği düşük antivirüs motorları tarafından hatalı (false positive) olarak işaretlenebilir. Windows Defender kurulum dosyasını indirirken silerse bkz. [Kurulum Dosyasının Defender Tarafından Silinmesi](#kurulum-dosyasının-defender-tarafından-silinmesi-trojanwin32wacatachml).
 
 > [!NOTE]
 > **SmartScreen "Windows kişisel bilgisayarınızı korudu"** uyarısı, imzalanmamış yazılımların tamamında çalıştırmadan önce görünür. Bunun sebebi, yazılımların uluslararası kod imzalama sertifikasına tabi olma zorunluluğudur. Ancak bu imzalama işlemi döviz kuru üzerinden düzenli ödeme gerektirdiğinden ve bağımsız, gelir elde etmeyen bir geliştirici tarafından hazırlandığından dolayı yazılım imzalanamıyor.
@@ -109,3 +109,38 @@ Bu durumda hizmet hiç başlayamaz ve SplitCord-Turkey, hizmetin dinlediği yere
 1. **Windows Defender tanım (definition) güncellemelerinin güncel olduğundan emin olun.** Bu yanlış pozitifin en sık görülen sebebi, sistemde Defender'ın virüs tanımı veritabanının otomatik güncellenmemesidir (sınırlı/kesintili internet bağlantısı, otomatik güncellemelerin kapalı olması gibi nedenlerle). Windows Güvenliği > Virüs ve tehdit koruması > Güncellemeleri kontrol et yoluyla elle tetikleyebilir, ya da doğrudan **[Microsoft'un tanım güncellemeleri sayfasından](https://www.microsoft.com/en-us/wdsi/defenderupdates)** en güncel tanım paketini indirip manuel olarak kurabilirsiniz. Microsoft'a gönderilen yanlış pozitif itirazı onaylandıktan sonra bu güncel tanımlar sorunu tamamen ortadan kaldırır.
 2. **Uygulama içindeki "Eylem Gerekli" uyarısına tıklayıp Windows Defender istisnası ekleyin.** Bu, tek seferlik bir UAC onayı ister ve yalnızca servis dosyalarının bulunduğu dar klasörü (`resources/service-installer`) Defender taramasından muaf tutar — gelecekteki taramalarda aynı yanlış pozitifin tekrarlanmasını önler.
 3. **İstisna eklendikten sonra dosya hâlâ eksikse SplitCord-Turkey kurulum dosyasını (indirdiğiniz `.exe`) tekrar çalıştırın.** İstisna eklemek, Defender'ın DAHA ÖNCE sildiği dosyayı geri getirmez — yalnızca bundan sonra aynısının tekrarlanmasını önler; dosyayı geri getirmenin tek yolu kurulumu (istisna artık devredeyken) tekrar çalıştırmaktır.
+
+---
+
+## Kurulum Dosyasının Defender Tarafından Silinmesi (Trojan:Win32/Wacatac.H!ml)
+
+Windows Defender, kurulum dosyasını (`SplitCord-Turkey-Setup-<sürüm>.exe`) tarayıcıdan indirdiğiniz anda **"Tehdit engellendi — Ciddi — Truva Atı"** uyarısıyla silebilir. Koruma geçmişinde görünen tespit adı genellikle **Trojan:Win32/Wacatac.H!ml** olur.
+
+### Neden oluyor
+
+- Sondaki **`!ml`**, bunun bir **makine öğrenmesi tespiti** olduğunu gösterir. Defender dosyada bilinen bir zararlı bulmaz. Dosyanın ne yaptığına ve kaç kişide görüldüğüne bakarak şüpheli olduğunu tahmin eder. Uyarıdaki "saldırgandan gelen komutları yürütür" ifadesi de bu tür tespitlerde kullanılan genel bir açıklamadır.
+- Bu karar indirme sırasında Defender'ın **bulut korumasından** gelir. Bu yüzden aynı dosya VirusTotal'de veya başka bir bilgisayarda temiz çıkarken sizde silinebilir. Aynı dosya için karar kişiden kişiye ve saatten saate değişebilir.
+- Kurulum dosyası imzasızdır ve her sürümde yeni bir dosyadır. Yaygınlık geçmişi her sürümde sıfırdan başlar. İçinde bir sistem servisi, WinDivert ve sing-box gibi ağ araçları bulunur. Bunların hepsi meşrudur ama makine öğrenmesi modeli bu birleşimi "riskli" bulabilir.
+
+Bu tespit 1.0.5 kurulum dosyası için Microsoft'a gönderildi. Microsoft dosyayı inceledi, zararlı yazılım veya istenmeyen uygulama kriterlerini karşılamadığını bildirdi ve **tespiti kaldırdı**. Geliştirici, yeni sürümlerde de aynı şekilde Microsoft'a inceleme talebi gönderir.
+
+### Ne yapabilirsiniz
+
+1. **Defender'ın önbelleğe aldığı eski tespiti temizleyin ve tanımları güncelleyin.** Tespit Microsoft tarafında kaldırılmış olsa bile bilgisayarınız eski kararı bir süre hatırlayabilir. Komut İstemi'ni **yönetici olarak** açıp şu komutları sırayla çalıştırın:
+
+   ```
+   cd "C:\Program Files\Windows Defender"
+   MpCmdRun.exe -removedefinitions -dynamicsignature
+   MpCmdRun.exe -SignatureUpdate
+   ```
+
+2. **Kurulum dosyasını [en güncel sürüm sayfasından](https://github.com/cagritaskn/SplitCord-Turkey/releases/latest) yeniden indirin.**
+3. **İndirdiğiniz dosyanın gerçekten bizim yayınladığımız dosya olduğunu kontrol edin.** PowerShell'de indirdiğiniz klasörde şu komutu çalıştırın:
+
+   ```
+   Get-FileHash .\SplitCord-Turkey-Setup-<sürüm>.exe
+   ```
+
+   Çıkan değer, sürüm sayfasında dosyanın yanında GitHub'ın gösterdiği **sha256** değeriyle aynı olmalıdır. Örneğin 1.0.5 için bu değer `0FBBA13AB79CD3B7DE12CF48E9DCDB14C86B899BBC66BC1BFBDBFA3A63E49144`'tür.
+
+Dosya yine silinirse ve değer eşleşiyorsa, Windows Güvenliği > Virüs ve tehdit koruması > Koruma geçmişi'nden ilgili kaydı açıp **İzin ver**'i seçebilirsiniz. Değer eşleşmiyorsa dosyayı çalıştırmayın ve yalnızca resmi GitHub sayfasından indirin.
