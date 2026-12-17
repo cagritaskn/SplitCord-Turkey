@@ -122,7 +122,7 @@ Windows Defender, kurulum dosyasını (`SplitCord-Turkey-Setup-<sürüm>.exe`) t
 - Bu karar indirme sırasında Defender'ın **bulut korumasından** gelir. Bu yüzden aynı dosya VirusTotal'de veya başka bir bilgisayarda temiz çıkarken sizde silinebilir. Aynı dosya için karar kişiden kişiye ve saatten saate değişebilir.
 - Kurulum dosyası imzasızdır ve her sürümde yeni bir dosyadır. Yaygınlık geçmişi her sürümde sıfırdan başlar. İçinde bir sistem servisi, WinDivert ve sing-box gibi ağ araçları bulunur. Bunların hepsi meşrudur ama makine öğrenmesi modeli bu birleşimi "riskli" bulabilir.
 
-Bu tespit 1.0.5 kurulum dosyası için Microsoft'a gönderildi. Microsoft dosyayı inceledi, zararlı yazılım veya istenmeyen uygulama kriterlerini karşılamadığını bildirdi ve **tespiti kaldırdı**. Geliştirici, yeni sürümlerde de aynı şekilde Microsoft'a inceleme talebi gönderir.
+Genellikle her güncellemeden önce hem set-up hem de .dll dosyaları Microsoft'a örnek olarak gönderilip false positive sonuçların önüne geçilmeye çalışılır. Ancak bu durum gözden kaçar ya da sonuç gecikirse Issues sayfasından bir rapor oluşturarak bildirimde bulunabilirsiniz.
 
 ### Ne yapabilirsiniz
 
