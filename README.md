@@ -8,6 +8,13 @@
 
 ---
 
+## Videolu Kullanım Rehberi
+**Recep Baltaş'ın hazırladığı aşağıdaki videolu rehberden kurulum ve kullanım talimatlarını takip edebilirsiniz:**
+
+<a href="https://www.youtube.com/watch?v=BGk-iwZdyOM"> <img src="https://img.youtube.com/vi/BGk-iwZdyOM/maxresdefault.jpg" width="310"> </a> <br> <a href="https://www.youtube.com/watch?v=BGk-iwZdyOM"> <strong>SplitCord-Turkey Videolu Kullanım Rehberi</strong> </a>
+
+---
+
 ## Windows Kullanımı
 
 Windows için hazırlanmış kurulum paketini çalıştırarak SplitCord-Turkey'i kurup kullanmaya başlayabilirsiniz.
