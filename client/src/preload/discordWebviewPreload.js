@@ -42,6 +42,12 @@ try {
 try {
   contextBridge.exposeInMainWorld('__splitcordInternal', {
     getLastQuality: () => ipcRenderer.invoke('screen-share-picker:get-last-quality'),
+    // Ekran paylaşımının teşhis kayıtları (bkz. main/screenSharePicker.js logPageEvent).
+    screenShareLog: (tag, data) => {
+      try {
+        ipcRenderer.send('screen-share:page-log', String(tag), data);
+      } catch {}
+    },
     // "Oynanan oyunu Discord'da göster" köprüsünün teşhis kayıtları (bkz. main/gameActivity.js).
     gameActivityLog: (tag, data) => {
       try {
@@ -194,9 +200,68 @@ const MAIN_WORLD_SCRIPT = `
   // durdurup Chromium'u her seferinde -- tıpkı kullanıcının manuel kapat+aç yapması gibi --
   // temiz bir yakalama oturumuna zorluyoruz.
   let activeVideoTrack = null;
+
+  // Teşhis kayıtları: "başlat dedim, hiçbir şey olmadı" raporlarında akışın hiç mi
+  // alınamadığını (page-error), alınıp hemen mi kapandığını (page-ended/page-check) yoksa
+  // canlı olduğu hâlde kare mi üretmediğini (page-check.frames) günlükten ayırt edebilmek
+  // için. Kayıt hiçbir koşulda paylaşımın kendisini bozmamalı -- hepsi try/catch içinde.
+  // track.label (cihaz/pencere adı içerebilir) BİLEREK yazılmıyor.
+  let shareAttempt = 0;
+  function shareLog(tag, data) {
+    try {
+      window.__splitcordInternal?.screenShareLog?.(tag, data);
+    } catch {}
+  }
+  function describeTrack(track) {
+    if (!track) return null;
+    const settings = track.getSettings?.() || {};
+    const info = { state: track.readyState, muted: track.muted, enabled: track.enabled };
+    for (const key of ['width', 'height', 'frameRate', 'displaySurface', 'sampleRate', 'channelCount', 'restrictOwnAudio']) {
+      if (settings[key] !== undefined) info[key] = settings[key];
+    }
+    return info;
+  }
+  function describeFrames(track) {
+    try {
+      const stats = track.stats;
+      return stats ? { delivered: stats.deliveredFrames, discarded: stats.discardedFrames, total: stats.totalFrames } : null;
+    } catch {
+      return null;
+    }
+  }
+  function watchShare(attempt, stream) {
+    try {
+      const startedAt = performance.now();
+      const elapsed = () => Math.round(performance.now() - startedAt);
+      const videoTrack = stream.getVideoTracks()[0];
+      const audioTrack = stream.getAudioTracks()[0];
+      shareLog('stream', { attempt, video: describeTrack(videoTrack), audio: describeTrack(audioTrack) });
+      // 'ended' yalnızca yakalama DIŞARIDAN kesilince tetiklenir (pencere kapandı, aygıt
+      // hatası); Discord'un kendi track.stop() çağrısı onu tetiklemez, o durum page-check'te
+      // state: 'ended' olarak görünür.
+      for (const track of stream.getTracks()) {
+        track.addEventListener('ended', () => {
+          shareLog('ended', { attempt, kind: track.kind, elapsedMs: elapsed() });
+        }, { once: true });
+      }
+      for (const delay of [3000, 15000]) {
+        setTimeout(() => {
+          shareLog('check', {
+            attempt,
+            elapsedMs: elapsed(),
+            video: describeTrack(videoTrack),
+            frames: videoTrack ? describeFrames(videoTrack) : null,
+            audio: describeTrack(audioTrack),
+          });
+        }, delay);
+      }
+    } catch {}
+  }
+
   if (originalGetDisplayMedia) {
     navigator.mediaDevices.getDisplayMedia = async function patchedGetDisplayMedia(constraints) {
       if (getDisplayMediaInFlight) {
+        shareLog('busy', { attempt: shareAttempt });
         throw new DOMException('Ekran paylaşımı isteği zaten işleniyor.', 'InvalidStateError');
       }
       getDisplayMediaInFlight = true;
@@ -222,7 +287,30 @@ const MAIN_WORLD_SCRIPT = `
           : { restrictOwnAudio: true };
       }
 
-      const stream = await originalGetDisplayMedia(patchedConstraints);
+      const attempt = ++shareAttempt;
+      const requestedAt = performance.now();
+      shareLog('request', {
+        attempt,
+        audio: Boolean(patchedConstraints.audio),
+        video: Boolean(patchedConstraints.video ?? true),
+        userActivation: navigator.userActivation?.isActive,
+      });
+      let stream;
+      try {
+        stream = await originalGetDisplayMedia(patchedConstraints);
+      } catch (err) {
+        // Seçici iptal edilince de buraya düşülür (ana süreç "cancelled" yazar). Hata AYNEN
+        // geri fırlatılıyor -- Discord'un davranışı değişmiyor.
+        shareLog('error', {
+          attempt,
+          name: err?.name,
+          message: String(err?.message ?? err).slice(0, 500),
+          audio: Boolean(patchedConstraints.audio),
+          elapsedMs: Math.round(performance.now() - requestedAt),
+        });
+        throw err;
+      }
+      watchShare(attempt, stream);
       try {
         // GERÇEK BUG (kullanıcı raporu): rozete (ve gerçek kaliteye) her paylaşımda bir
         // ÖNCEKİ paylaşımın ayarları uygulanıyordu, İLK paylaşımda da hiçbir şey
@@ -315,6 +403,7 @@ const MAIN_WORLD_SCRIPT = `
         }
       } catch (err) {
         console.error('[SplitCord] Ekran paylaşımı kalite ayarı uygulanamadı:', err);
+        shareLog('quality-error', { attempt, name: err?.name, message: String(err?.message ?? err).slice(0, 500) });
       }
       return stream;
     };

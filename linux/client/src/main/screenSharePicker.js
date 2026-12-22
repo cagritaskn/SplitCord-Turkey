@@ -1,10 +1,13 @@
 'use strict';
 
-const { session, desktopCapturer, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, session, desktopCapturer, BrowserWindow, ipcMain, screen } = require('electron');
+const os = require('node:os');
 const path = require('node:path');
 const { DISCORD_PARTITION, isAllowedOrigin } = require('./permissions');
 const dynamicColor = require('./dynamicColor');
 const { loadAppIcon } = require('./icon');
+const { logEvent } = require('./log');
+const { readLocalSettings } = require('./localSettings');
 
 // Seçici penceresinde en son seçilen kalite/FPS — discordWebviewPreload.js bunu
 // getDisplayMedia() akışı elde edildikten sonra IPC ile okuyup video track'e
@@ -37,6 +40,62 @@ let pickerPending = false;
 // pencere yanlışlıkla gizlenmiyor. Ekran (screen:) kaynaklarına hiç dokunulmuyor.
 const OVERLAY_WINDOW_NAME_REGEX = /^(amd|nvidia|radeon|geforce)\b[\w\s]*\boverlay(\s+dt)?$/i;
 
+// --- Teşhis kayıtları (GitHub issue #22: "yayına başla deyince hiçbir şey olmuyor") ---
+// Ekran paylaşımı hataları eskiden yalnızca konsola yazılıyordu, yani kurulu uygulamada
+// kayboluyordu. Her adım artık "screen-share-*" etiketiyle günlük dosyasına yazılıyor; tek
+// bir denemenin satırları `share` numarasıyla eşleşiyor (sayfa tarafındaki "page-*"
+// satırları kendi `attempt` numarasını taşıyor).
+// GİZLİLİK: kullanıcılar bu dosyayı herkese açık issue'lara ekliyor -- pencere/ekran
+// ADLARI (belge, sohbet, site başlıkları) ve cihaz adları BİLEREK yazılmıyor.
+let shareCounter = 0;
+
+function logShare(tag, data) {
+  logEvent(`screen-share-${tag}`, data);
+}
+
+function describeError(err) {
+  return { name: err?.name, message: String(err?.message ?? err).slice(0, 500) };
+}
+
+function describeEnvironment() {
+  return {
+    appVersion: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    platform: process.platform,
+    osRelease: os.release(),
+    osVersion: os.version(),
+    sessionType: process.env.XDG_SESSION_TYPE,
+    gpuAcceleration: readLocalSettings().gpuAcceleration,
+    displays: screen.getAllDisplays().map((d) => ({
+      width: d.size.width,
+      height: d.size.height,
+      scale: d.scaleFactor,
+      hz: d.displayFrequency,
+      rotation: d.rotation,
+    })),
+  };
+}
+
+// Sayfadan (Discord'un çalıştığı dünyadan) gelen kayıtlar GÜVENİLMEZ girdi: yalnızca bilinen
+// etiketler kabul ediliyor ve boyut sınırlanıyor ki sayfa günlüğe istediğini yazamasın ya da
+// dosyayı şişiremesin.
+const PAGE_LOG_TAGS = new Set([
+  'request', 'busy', 'stream', 'error', 'quality-error', 'check', 'ended',
+]);
+const PAGE_LOG_MAX_LENGTH = 2000;
+
+function logPageEvent(tag, data) {
+  if (!PAGE_LOG_TAGS.has(tag)) return;
+  let json;
+  try {
+    json = JSON.stringify(data ?? {});
+  } catch {
+    return;
+  }
+  logShare(`page-${tag}`, json.length > PAGE_LOG_MAX_LENGTH ? { truncated: json.slice(0, PAGE_LOG_MAX_LENGTH) } : JSON.parse(json));
+}
+
 function isHiddenOverlayWindow(source) {
   return source.id.startsWith('window:') && OVERLAY_WINDOW_NAME_REGEX.test((source.name || '').trim());
 }
@@ -51,7 +110,20 @@ function registerScreenSharePicker() {
   const discordSession = session.fromPartition(DISCORD_PARTITION);
 
   discordSession.setDisplayMediaRequestHandler(async (request, callback) => {
+    const share = ++shareCounter;
+    const startedAt = Date.now();
+    // Yalnızca pickerPending'i KENDİSİ kuran istek onu sıfırlamalı: aksi hâlde "seçici zaten
+    // açık" diye reddedilen bir istek, hâlâ açık olan ilk seçicinin bayrağını düşürürdü.
+    let ownsPicker = false;
     try {
+      logShare('request', {
+        share,
+        videoRequested: request.videoRequested,
+        audioRequested: request.audioRequested,
+        userGesture: request.userGesture,
+        ...describeEnvironment(),
+      });
+
       // GERÇEK BUG (Windows istemcisinde bulundu, buraya da aynen uygulanıyor — bkz.
       // client/src/main/screenSharePicker.js): Electron'un kendi dokümantasyonu reddetmek
       // için `callback({})` (video/audio alanı olmayan bir nesne) çağırmayı öneriyor, ama
@@ -76,17 +148,19 @@ function registerScreenSharePicker() {
       // içine gömülü çapraz kökenli bir iframe (ör. üçüncü taraf embed/activity) bu
       // seçiciyi hiç göremeyecek.
       if (!isAllowedOrigin(request.securityOrigin)) {
-        console.error('Ekran paylaşımı reddedildi: izin verilmeyen köken:', request.securityOrigin);
+        logShare('rejected', { share, reason: 'origin', origin: String(request.securityOrigin).slice(0, 200) });
         callback(null);
         return;
       }
 
       if (pickerPending) {
-        console.error('Ekran paylaşımı reddedildi: seçici zaten açık (bkz. yukarıdaki pickerPending notu).');
+        // bkz. yukarıdaki pickerPending notu
+        logShare('rejected', { share, reason: 'picker-already-open' });
         callback(null);
         return;
       }
       pickerPending = true;
+      ownsPicker = true;
 
       const allSources = await desktopCapturer.getSources({
         types: ['screen', 'window'],
@@ -98,15 +172,26 @@ function registerScreenSharePicker() {
         fetchWindowIcons: true,
       });
       const sources = allSources.filter((s) => !isHiddenOverlayWindow(s));
+      logShare('sources', {
+        share,
+        elapsedMs: Date.now() - startedAt,
+        screens: sources.filter((s) => s.id.startsWith('screen:')).length,
+        windows: sources.filter((s) => s.id.startsWith('window:')).length,
+        hiddenOverlays: allSources.length - sources.length,
+        // Boş önizleme, yakalamanın bu makinede hiç çalışmadığının erken bir işareti olabilir.
+        emptyThumbnails: sources.filter((s) => s.thumbnail.isEmpty()).length,
+      });
 
       const picked = await pickSource(sources);
       if (!picked) {
+        logShare('cancelled', { share, elapsedMs: Date.now() - startedAt });
         callback(null);
         return;
       }
 
       const chosen = sources.find((s) => s.id === picked.id);
       if (!chosen) {
+        logShare('rejected', { share, reason: 'source-not-found' });
         callback(null);
         return;
       }
@@ -122,16 +207,33 @@ function registerScreenSharePicker() {
       // set edilmemeli.
       const callbackOptions = { video: chosen };
       if (request.audioRequested && picked.sendAudio) callbackOptions.audio = 'loopback';
+      logShare('chosen', {
+        share,
+        elapsedMs: Date.now() - startedAt,
+        sourceType: chosen.id.split(':')[0],
+        width: picked.width ?? 'source',
+        height: picked.height ?? 'source',
+        frameRate: picked.frameRate,
+        sendAudio: Boolean(picked.sendAudio),
+        audio: callbackOptions.audio ?? null,
+      });
       callback(callbackOptions);
     } catch (err) {
-      console.error('Ekran paylaşımı seçici hatası:', err);
+      logShare('error', { share, elapsedMs: Date.now() - startedAt, ...describeError(err) });
       callback(null);
     } finally {
-      pickerPending = false;
+      if (ownsPicker) pickerPending = false;
     }
   });
 
   ipcMain.handle('screen-share-picker:get-last-quality', () => lastQuality);
+
+  // Akışın gerçekten başlayıp başlamadığını yalnızca sayfa biliyor (bkz.
+  // discordWebviewPreload.js screenShareLog) -- yalnızca Discord webview'inden kabul ediliyor.
+  ipcMain.on('screen-share:page-log', (event, tag, data) => {
+    if (event.sender.session !== discordSession || !isAllowedOrigin(event.senderFrame?.origin)) return;
+    logPageEvent(tag, data);
+  });
 }
 
 // Paletteki "rgb(r, g, b)" dizesini BrowserWindow.backgroundColor için #rrggbb'ye çevirir.
